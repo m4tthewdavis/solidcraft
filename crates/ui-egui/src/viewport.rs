@@ -9909,10 +9909,10 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
     crate::sketch_line_arc::paint_mode(app, ui, &painter, &proj);
     crate::design_properties::overlay(app, &painter, &proj);
     crate::sketch_dims::show(app, ui, &proj);
-    // A design tab just switched to fades in over everything drawn in the view (`tab_fade`).
+    // A design tab just switched to wipes in over everything drawn in the view (`tab_wipe`).
     // Without a GPU there is no picture of the design to bring in.
     if app.viewport.gpu.is_some() {
-        crate::tab_fade::paint(app, &painter, paint);
+        crate::tab_wipe::paint(app, &painter, paint);
     }
     if !card {
         crate::select_other::show(app, ui.ctx());

@@ -77,19 +77,15 @@ pub(crate) fn paint_background_picture(app: &mut crate::SolveApp, painter: &egui
     ctx.data_mut(|d| d.insert_temp(id, picture));
 }
 
-/// The background picture again at `alpha`, once it is ready: part of the veil a design tab
-/// switch fades out ([`crate::tab_fade`]).
-pub(crate) fn paint_background_picture_veil(app: &crate::SolveApp, painter: &egui::Painter, rect: egui::Rect, alpha: f32) {
+/// The background picture's texture and the part of it shown over `rect`, once it is ready: for
+/// the cover a design tab switch wipes away ([`crate::tab_wipe`]).
+pub(crate) fn background_picture_for_cover(app: &crate::SolveApp, ctx: &egui::Context, rect: egui::Rect) -> Option<(egui::TextureId, egui::Rect)> {
     let path = &app.preferences.background_image;
     if path.is_empty() {
-        return;
+        return None;
     }
-    let ctx = painter.ctx();
-    let id = egui::Id::unique("sc_background_picture");
-    let Some(texture) = ctx.data(|d| d.get_temp::<BackgroundPicture>(id)).filter(|p| p.path == *path).and_then(|p| p.texture) else {
-        return;
-    };
-    painter.image(texture.id(), rect, background_uv(texture.size_vec2(), rect, ctx.content_rect()), egui::Color32::WHITE.gamma_multiply(alpha));
+    let texture = ctx.data(|d| d.get_temp::<BackgroundPicture>(egui::Id::unique("sc_background_picture"))).filter(|p| p.path == *path)?.texture?;
+    Some((texture.id(), background_uv(texture.size_vec2(), rect, ctx.content_rect())))
 }
 
 /// Draw bodies from their plans on the GPU from the frame the evaluation shader has compiled

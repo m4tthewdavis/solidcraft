@@ -278,8 +278,8 @@ pub struct Documents {
     pub(crate) view_rename: Option<ViewRename>,
     /// Click placement in progress (design tab id, view id).
     pub(crate) view_placement: Option<(u64, u64)>,
-    /// The tab just switched to, fading in out of the view's background ([`crate::tab_fade`]).
-    pub(crate) tab_fade: Option<crate::tab_fade::TabFade>,
+    /// The tab just switched to, wiping in across the view ([`crate::tab_wipe`]).
+    pub(crate) tab_wipe: Option<crate::tab_wipe::TabWipe>,
     /// The active tab's own parked conversation while `agent_shared_session` is enabled, so
     /// switching tabs never hands one tab's parked chat to another tab's slot. Boxed so
     /// `Documents` / `SolveApp` does not double its inline stack footprint with a second `AgentChat`.
@@ -704,7 +704,7 @@ pub fn switch(app: &mut SolveApp, i: usize) {
     // The design comes back as the app shows it: a Render view it was left in shows only if the
     // workspace came back too (`put_work`).
     sync_views(app);
-    crate::tab_fade::start(app);
+    crate::tab_wipe::start(app, i > a);
     crate::plugin_events::observe(app);
 }
 
@@ -4910,19 +4910,25 @@ mod tests {
         SolveApp::new(Session::default(), Services::default())
     }
 
-    /// Switching design tabs fades the tab switched to in, and only that tab.
+    /// Switching design tabs wipes the tab switched to in, from the side its tab is on: a tab
+    /// to the right comes in from the right, also when Ctrl+Tab goes round to the first tab.
     #[test]
-    fn switching_tabs_fades_in_the_new_tab() {
+    fn switching_tabs_wipes_in_the_new_tab_from_its_side() {
         let mut a = app();
         new_tab(&mut a);
-        let left = a.docs.active_tab();
-        a.docs.tab_fade = None;
+        let right = a.docs.active_tab();
+        a.docs.tab_wipe = None;
         switch(&mut a, 0);
-        let shown = a.docs.current_tab();
-        assert_ne!(shown, left);
-        assert_eq!(a.docs.tab_fade.map(|fade| fade.tab()), Some(shown), "the shown tab fades in");
+        let left = a.docs.current_tab();
+        assert_ne!(left, right);
+        let wipe = a.docs.tab_wipe.expect("the shown tab wipes in");
+        assert_eq!((wipe.tab(), wipe.forward()), (left, false), "the left tab comes in from the left");
+        switch(&mut a, 1);
+        let wipe = a.docs.tab_wipe.expect("the shown tab wipes in");
+        assert_eq!((wipe.tab(), wipe.forward()), (right, true), "the right tab comes in from the right");
         cycle(&mut a, true);
-        assert_eq!(a.docs.tab_fade.map(|fade| fade.tab()), Some(left), "Ctrl+Tab fades too");
+        let wipe = a.docs.tab_wipe.expect("Ctrl+Tab wipes too");
+        assert_eq!((wipe.tab(), wipe.forward()), (left, false), "going round to the first tab, it comes from where that tab is");
     }
 
     /// Each tab keeps its own design, undo, selection and camera; closing asks when there are
