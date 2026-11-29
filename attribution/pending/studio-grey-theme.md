@@ -1,0 +1,1 @@
+| crates/look/themes/studio-grey.json | SolidCraft contributors | original SolidCraft theme file: neutral studio-grey chrome and view, with the workspace and icon colour ramps of the Graphite theme | MIT OR Apache-2.0 |

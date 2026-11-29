@@ -1,0 +1,427 @@
+{
+  "order": 185,
+  "provenance": "Original SolidCraft theme: neutral studio-grey chrome and view; workspace and icon ramps from Graphite",
+  "format": "solidcraft-theme/1",
+  "name": "Studio Grey",
+  "base": "dark",
+  "accepts_accent": true,
+  "colors": {
+    "accent": "#e39a43",
+    "accent_soft": "#5e4226",
+    "agent_busy": "#e39a43",
+    "agent_ok": "#83c69b",
+    "app_bar": "#222222",
+    "app_bar_hover": "#ffffff14",
+    "app_bar_hover_button": "#ffffff1e",
+    "app_bar_hover_strong": "#ffffff2a",
+    "app_bar_hover_subtle": "#ffffff0c",
+    "app_bar_icon": [
+      "#e4e4e4",
+      "#a6a6a6",
+      "#e39a43"
+    ],
+    "app_bar_separator": "#3a3a3a",
+    "app_bar_tab_active": "#3b3b3b",
+    "app_bar_text": "#e4e4e4",
+    "axis_x": "#e5535c",
+    "axis_y": "#86c23f",
+    "axis_z": "#4a90e2",
+    "bend_down": "#dbb879",
+    "bend_up": "#83c69b",
+    "body": "#9a9a9a",
+    "body_edge": "#1a1a1a",
+    "body_selected": "#5e4226",
+    "border": "#1b1b1b",
+    "box_crossing": "#83c69b",
+    "box_window": "#e39a43",
+    "chip": "#e39a43",
+    "construction_geom": "#c38c59",
+    "construction_plane": "#dbb87922",
+    "continuity": [
+      "#83c69b",
+      "#2878a9",
+      "#dbb879",
+      "#ad9cce"
+    ],
+    "control_border": "#1b1b1b",
+    "control_fill": "#434343",
+    "dialog_bg": "#2e2e2e",
+    "dialog_body": "#2e2e2e",
+    "dialog_border": "#1b1b1b",
+    "dialog_footer": "#292929",
+    "dialog_label": "#e4e4e4",
+    "dialog_rule": "#4a4a4a",
+    "dimension": "#6fd8dc",
+    "dimension_driven": "#4f9ea1",
+    "error": "#ed7777",
+    "field": "#1f1f1f",
+    "form_accent": "#a08fc4",
+    "form_dim": "#b0b0b0",
+    "form_error": "#ed7777",
+    "form_error_fill": "#4d373a",
+    "form_fill": "#b9a7df",
+    "form_ink": "#e4e4e4",
+    "form_primary": "#e39a43",
+    "form_soft": "#383838",
+    "form_success": "#83c69b",
+    "form_success_fill": "#35423e",
+    "form_tab_ink": "#a796cb",
+    "glyph_bg": "#3e3e3e",
+    "glyph_edge": "#e57071",
+    "glyph_text": "#e57071",
+    "grid": "#464646",
+    "grid_major": "#545454",
+    "heading_bg": "#1f1f1f",
+    "hover": "#454545",
+    "hover_edge": "#f2b062",
+    "hover_edge_halo": "#2a2a2a",
+    "hover_profile": "#e39a4328",
+    "hover_profile_edge": "#f2b062",
+    "icon": "#e4e4e4",
+    "icon_fill": "#a6a6a6",
+    "icons.access": [
+      "#83c69b",
+      "#ed7777"
+    ],
+    "icons.agent": "#ad9cce",
+    "icons.axes": [
+      "#ed7777",
+      "#83c69b",
+      "#2878a9"
+    ],
+    "icons.curvature": [
+      "#2878a9",
+      "#83c69b",
+      "#ed7777"
+    ],
+    "icons.draft": [
+      "#83c69b",
+      "#dbb879"
+    ],
+    "icons.floor": "#a0a6b0",
+    "icons.fold": "#a0a6b0",
+    "icons.folder": "#dbb879",
+    "icons.glint": "#e4e4e480",
+    "icons.highlight": "#e4e4e4",
+    "icons.interference": "#ed7777",
+    "icons.marker_halo": "#222222cc",
+    "icons.paint": [
+      "#ed7777",
+      "#2878a9",
+      "#dbb879"
+    ],
+    "icons.plane": "#dbb879",
+    "icons.sheet": "#9a9a9a",
+    "icons.sheet_2": "#9a9a9a",
+    "icons.sheet_light": "#e4e4e4",
+    "icons.sheet_line": "#2878a9",
+    "icons.sky": "#9a9a9a",
+    "icons.stripe": "#a0a6b0",
+    "icons.warning": "#dbb879",
+    "interference": "#ed7777",
+    "isoparm": "#5c5c5c",
+    "logo": [
+      "#e39a43",
+      "#b9752e",
+      "#9a9a9a"
+    ],
+    "manipulator": "#e39a43",
+    "mesh_accent": "#b19747",
+    "mesh_fill": "#cab060",
+    "mesh_ink": "#cab060",
+    "mesh_soft": "#393731",
+    "navigator_border": "#1b1b1b",
+    "navigator_face": "#434343",
+    "navigator_hover": "#5e4226",
+    "navigator_text": "#e4e4e4",
+    "on_accent": "#1c1207",
+    "origin_plane": "#dbb87928",
+    "origin_plane_edge": "#dbb87988",
+    "origin_plane_hover": "#e39a4340",
+    "origin_point": "#c8c8c8",
+    "overlay": "#2c2c2c",
+    "panel": "#303030",
+    "panel_header": "#393939",
+    "preview_add": "#e39a43",
+    "preview_cut": "#ed777766",
+    "preview_new": "#dbb879",
+    "preview_sketch": "#83c69b",
+    "profile_fill": "#e39a4322",
+    "render_accent": "#c0869b",
+    "render_fill": "#db9eb3",
+    "render_ink": "#c78fa3",
+    "render_soft": "#383339",
+    "rubber_band": "#e39a43",
+    "section_cap": "#dbb879",
+    "sel_edge": "#f2b062",
+    "sel_edge_rim": "#f2b062",
+    "sel_face": "#5e4226",
+    "sel_profile": "#5e4226",
+    "sel_profile_edge": "#f2b062",
+    "sel_vertex": "#f2b062",
+    "selected_bg": "#5e4226",
+    "selected_ink": "#f4f4f4",
+    "sheet_fill": "#76c1c7",
+    "sheet_ink": "#6cb7bd",
+    "sheet_soft": "#2e383d",
+    "sketch": "#5aaae8",
+    "sketch_accent": "#7ba58b",
+    "sketch_centerline": "#dbb879",
+    "sketch_construction": "#dbb879",
+    "sketch_fixed": "#f0f0f0",
+    "sketch_halo": "#2a2a2a",
+    "sketch_ink": "#88b298",
+    "sketch_locked": "#83c69b",
+    "sketch_lost": "#ed7777",
+    "sketch_point": "#f0f0f0",
+    "sketch_point_free": "#5aaae8",
+    "sketch_projected": "#ad9cce",
+    "sketch_soft": "#313838",
+    "subheading_bg": "#282828",
+    "surface_accent": "#c38c59",
+    "surface_fill": "#dea572",
+    "surface_ink": "#d39b68",
+    "surface_soft": "#3a3532",
+    "tab_on_fill_dark": "#1c1e21",
+    "text": "#e4e4e4",
+    "text_dim": "#b0b0b0",
+    "timeline": "#2b2b2b",
+    "timeline_item": "#3e3e3e",
+    "timeline_item_error": "#5a3434",
+    "timeline_marker": "#e39a43",
+    "toolbar": "#2b2b2b",
+    "viewport_bottom": "#363636",
+    "viewport_top": "#3d3d3d",
+    "warning": "#dbb879"
+  },
+  "radii": {
+    "radius_sm": 2,
+    "radius_md": 3,
+    "radius_lg": 4,
+    "radius_xl": 6,
+    "control_radius": 3,
+    "sketch_mode_radius": 3
+  },
+  "icon_palette": {
+    "ink": "#222222",
+    "line": "#e4e4e4",
+    "passive-1": "#bfc1c5",
+    "passive-2": "#939599",
+    "passive-3": "#6a6c6f",
+    "guide": "#a0a6b0",
+    "solid": [
+      "#f6c88e",
+      "#eaa95c",
+      "#e39a43"
+    ],
+    "surface": [
+      "#fcc28e",
+      "#dea572",
+      "#c38c59"
+    ],
+    "mesh": [
+      "#e8cd7d",
+      "#cab060",
+      "#b19747"
+    ],
+    "form": [
+      "#d5c4fd",
+      "#b9a7df",
+      "#a08fc4"
+    ],
+    "sketch": [
+      "#b0dbc0",
+      "#94bea4",
+      "#7ba58b"
+    ],
+    "constraint": [
+      "#febbb9",
+      "#fb8e8d",
+      "#e57071"
+    ],
+    "construction": [
+      "#fcc28e",
+      "#dea572",
+      "#c38c59"
+    ]
+  },
+  "options": [
+    {
+      "id": "accent",
+      "type": "choice",
+      "default": "ember",
+      "label": {
+        "en": "Accent"
+      },
+      "help": {
+        "en": "Selection, highlights and Model controls; workspace and status colours keep their meaning."
+      },
+      "values": [
+        {
+          "id": "ember",
+          "label": {
+            "en": "Ember"
+          }
+        },
+        {
+          "id": "azure",
+          "label": {
+            "en": "Azure"
+          }
+        },
+        {
+          "id": "jade",
+          "label": {
+            "en": "Jade"
+          }
+        }
+      ]
+    },
+    {
+      "id": "contrast",
+      "type": "choice",
+      "default": "soft",
+      "label": {
+        "en": "Contrast"
+      },
+      "help": {
+        "en": "Soft grey layers, or stronger separation between panels, fields and the view."
+      },
+      "values": [
+        {
+          "id": "soft",
+          "label": {
+            "en": "Soft"
+          }
+        },
+        {
+          "id": "defined",
+          "label": {
+            "en": "Defined"
+          }
+        }
+      ]
+    }
+  ],
+  "overlays": [
+    {
+      "when": {
+        "opt": "contrast",
+        "eq": "defined"
+      },
+      "colors": {
+        "app_bar": "#1a1a1a",
+        "toolbar": "#262626",
+        "timeline": "#262626",
+        "panel": "#2f2f2f",
+        "dialog_bg": "#2f2f2f",
+        "dialog_body": "#2f2f2f",
+        "dialog_footer": "#272727",
+        "panel_header": "#3e3e3e",
+        "field": "#181818",
+        "control_fill": "#4b4b4b",
+        "border": "#111111",
+        "control_border": "#111111",
+        "dialog_border": "#111111",
+        "dialog_rule": "#555555",
+        "text": "#f0f0f0",
+        "text_dim": "#bdbdbd",
+        "form_ink": "#f0f0f0",
+        "form_dim": "#bdbdbd",
+        "dialog_label": "#f0f0f0",
+        "viewport_top": "#393939",
+        "viewport_bottom": "#303030"
+      }
+    },
+    {
+      "when": {
+        "opt": "accent",
+        "eq": "azure"
+      },
+      "colors": {
+        "accent": "#4f9fe3",
+        "chip": "#4f9fe3",
+        "manipulator": "#4f9fe3",
+        "rubber_band": "#4f9fe3",
+        "box_window": "#4f9fe3",
+        "form_primary": "#4f9fe3",
+        "preview_add": "#4f9fe3",
+        "agent_busy": "#4f9fe3",
+        "accent_soft": "#2a4560",
+        "selected_bg": "#2a4560",
+        "sel_face": "#2a4560",
+        "sel_profile": "#2a4560",
+        "body_selected": "#2a4560",
+        "navigator_hover": "#2a4560",
+        "sel_edge": "#7cb9ee",
+        "sel_edge_rim": "#7cb9ee",
+        "sel_vertex": "#7cb9ee",
+        "sel_profile_edge": "#7cb9ee",
+        "hover_edge": "#7cb9ee",
+        "hover_profile_edge": "#7cb9ee",
+        "hover_profile": "#4f9fe328",
+        "profile_fill": "#4f9fe322",
+        "origin_plane_hover": "#4f9fe340",
+        "on_accent": "#06121c",
+        "logo": [
+          "#4f9fe3",
+          "#3a7cb6",
+          "#9a9a9a"
+        ],
+        "timeline_marker": "#4f9fe3"
+      },
+      "icon_palette": {
+        "solid": [
+          "#a9d2f6",
+          "#76b5ec",
+          "#4f9fe3"
+        ]
+      }
+    },
+    {
+      "when": {
+        "opt": "accent",
+        "eq": "jade"
+      },
+      "colors": {
+        "accent": "#5cbf8f",
+        "chip": "#5cbf8f",
+        "manipulator": "#5cbf8f",
+        "rubber_band": "#5cbf8f",
+        "box_window": "#5cbf8f",
+        "form_primary": "#5cbf8f",
+        "preview_add": "#5cbf8f",
+        "agent_busy": "#5cbf8f",
+        "accent_soft": "#2c4a3c",
+        "selected_bg": "#2c4a3c",
+        "sel_face": "#2c4a3c",
+        "sel_profile": "#2c4a3c",
+        "body_selected": "#2c4a3c",
+        "navigator_hover": "#2c4a3c",
+        "sel_edge": "#84d4ad",
+        "sel_edge_rim": "#84d4ad",
+        "sel_vertex": "#84d4ad",
+        "sel_profile_edge": "#84d4ad",
+        "hover_edge": "#84d4ad",
+        "hover_profile_edge": "#84d4ad",
+        "hover_profile": "#5cbf8f28",
+        "profile_fill": "#5cbf8f22",
+        "origin_plane_hover": "#5cbf8f40",
+        "on_accent": "#07160f",
+        "logo": [
+          "#5cbf8f",
+          "#44966f",
+          "#9a9a9a"
+        ],
+        "timeline_marker": "#5cbf8f"
+      },
+      "icon_palette": {
+        "solid": [
+          "#b0e3ca",
+          "#84d4ad",
+          "#5cbf8f"
+        ]
+      }
+    }
+  ]
+}

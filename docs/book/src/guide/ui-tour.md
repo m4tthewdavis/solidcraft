@@ -302,8 +302,9 @@ themes and any themes you have imported. A choice applies at once. Under the the
 Green Phosphor, Amber Phosphor, Blueprint, One Dark, Tokyo Night, Solarized Light, Nord, High
 Contrast, Graphite, Nosferatu, Catppuccin Mocha, Okibi and Akari (dark and light, from the
 [Okibi design system](https://kaievns.github.io/okibi-akiri-design-system-spec/)), Clay and
-Clay Dark (warm ivory paper and warm charcoal, with a terracotta accent and rounded corners), and
-1-bit and 1-bit Dark (pure black and white with square corners: black on white, or white on
+Clay Dark (warm ivory paper and warm charcoal, with a terracotta accent and rounded corners),
+Studio Grey (neutral mid-grey panels and view with small corners and an ember, azure or jade
+accent), and 1-bit and 1-bit Dark (pure black and white with square corners: black on white, or white on
 black, with selections drawn inverted).
 
 A theme is a small JSON file that starts from the Dark or Light palette and changes any of its
@@ -562,7 +563,7 @@ the Sketch, Surface and other tabs keep their own colours. A theme without the f
 row disabled, with the reason "This theme keeps its own accent", and ignores a saved accent, which
 is kept for a theme that accepts one. The built-in Light and Dark accept an accent, as do the
 built-in themes Akari, Blueprint, Catppuccin Mocha, Clay, Clay Dark, Cupertino, Graphite, Gruvbox
-Dark and Light, Nord, Nosferatu, Okibi, One Dark, Onyx and Tokyo Night. The others keep their own
+Dark and Light, Nord, Nosferatu, Okibi, One Dark, Onyx, Studio Grey and Tokyo Night. The others keep their own
 accent: the 1-bit themes, CGA, High Contrast, the green and amber phosphor themes, Platinum 9,
 SolidCraft 95 and the Solarized themes, whose colours are the theme's identity or a fixed standard.
 
