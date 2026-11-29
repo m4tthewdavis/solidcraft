@@ -278,6 +278,8 @@ pub struct Documents {
     pub(crate) view_rename: Option<ViewRename>,
     /// Click placement in progress (design tab id, view id).
     pub(crate) view_placement: Option<(u64, u64)>,
+    /// The tab just switched to, fading in out of the view's background ([`crate::tab_fade`]).
+    pub(crate) tab_fade: Option<crate::tab_fade::TabFade>,
     /// The active tab's own parked conversation while `agent_shared_session` is enabled, so
     /// switching tabs never hands one tab's parked chat to another tab's slot. Boxed so
     /// `Documents` / `SolveApp` does not double its inline stack footprint with a second `AgentChat`.
@@ -702,6 +704,7 @@ pub fn switch(app: &mut SolveApp, i: usize) {
     // The design comes back as the app shows it: a Render view it was left in shows only if the
     // workspace came back too (`put_work`).
     sync_views(app);
+    crate::tab_fade::start(app);
     crate::plugin_events::observe(app);
 }
 
@@ -4905,6 +4908,21 @@ mod tests {
 
     fn app() -> SolveApp {
         SolveApp::new(Session::default(), Services::default())
+    }
+
+    /// Switching design tabs fades the tab switched to in, and only that tab.
+    #[test]
+    fn switching_tabs_fades_in_the_new_tab() {
+        let mut a = app();
+        new_tab(&mut a);
+        let left = a.docs.active_tab();
+        a.docs.tab_fade = None;
+        switch(&mut a, 0);
+        let shown = a.docs.current_tab();
+        assert_ne!(shown, left);
+        assert_eq!(a.docs.tab_fade.map(|fade| fade.tab()), Some(shown), "the shown tab fades in");
+        cycle(&mut a, true);
+        assert_eq!(a.docs.tab_fade.map(|fade| fade.tab()), Some(left), "Ctrl+Tab fades too");
     }
 
     /// Each tab keeps its own design, undo, selection and camera; closing asks when there are
