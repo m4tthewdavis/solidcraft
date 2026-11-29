@@ -1,13 +1,13 @@
 //! Switching design tabs fades the new design in out of the view's background ("fade through").
 //! Two unrelated designs crossfaded would show one through the other for a moment, so the old
-//! picture goes at once and the new one comes up out of the background, over a fifth of a second.
+//! picture goes at once and the new one comes up out of the background, over 0.3 seconds.
 //! Only the picture fades: the switch itself happens at once, and nothing waits for the fade.
 //! With the app's motion off (a zero animation time) there is no fade.
 
 use crate::SolveApp;
 
 /// How long the new design takes to come in, in seconds.
-const SECONDS: f32 = 0.2;
+const SECONDS: f32 = 0.3;
 
 /// A fade under way: the tab it brings in, and when its first frame was drawn (egui's time).
 #[derive(Clone, Copy, Debug, PartialEq)]
