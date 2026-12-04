@@ -1065,7 +1065,8 @@ fn handle_input(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, resp: &egui::
     // That is checked before this frame's rotation: an idle window draws no frames in between, so
     // the first rotation of a new twist must not turn about the last twist's point.
     let (twist, now, pressed) = ui.input(|i| (twist_radians(i), i.time, i.pointer.any_pressed()));
-    if pressed || app.viewport.twist_last.is_none_or(|last| now - last > TWIST_PAUSE) {
+    // A touchscreen twist keeps its pivot until its fingers lift, however long they rest.
+    if pressed || (!touch.twisting && app.viewport.twist_last.is_none_or(|last| now - last > TWIST_PAUSE)) {
         app.viewport.twist_pivot = None;
         app.viewport.twist_last = None;
     }
@@ -1295,7 +1296,7 @@ fn handle_input(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, resp: &egui::
         .filter(|m| allowed(*m));
     let mode = if touch.active { touch.mode } else { mode };
     if touch.active {
-        if touch.delta != egui::Vec2::ZERO || touch.zoom != 1.0 && touch.zoom > 0.0 {
+        if touch.delta != egui::Vec2::ZERO || touch.zoom != 1.0 && touch.zoom > 0.0 || touch.twist != 0.0 {
             app.cancel_view_animation();
         }
         if touch.mode == Some(NavMode::Orbit) && caps.orbit && touch.delta != egui::Vec2::ZERO {
@@ -1306,6 +1307,13 @@ fn handle_input(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, resp: &egui::
         if touch.zoom.is_finite() && touch.zoom > 0.0 && touch.zoom != 1.0 {
             let anchor = zoom_anchor(app, rect, touch.centre, caps.orbit);
             zoom_in_view(app, f64::from(touch.zoom).powf(-crate::prefs::zoom_sign(app)), anchor);
+        }
+        // Two fingers turning together turn the view as the trackpad's twist does, about the
+        // point Orbit around sets (the model under the fingers for Cursor). Flat pages don't turn.
+        if caps.orbit && touch.twist != 0.0 {
+            app.viewport.orbit_free = None;
+            app.viewport.spin = false;
+            twist_turn(app, rect, touch.twist, touch.centre);
         }
     } else if let Some((mode, delta)) = motion {
         if app.viewport.nav_toggle == Some(mode) {
@@ -2094,7 +2102,18 @@ pub(crate) struct TouchNavigation {
     origin: Option<Pos2>,
     mode: Option<NavMode>,
     multiple: bool,
+    /// How far two fingers have turned, counter-clockwise in radians, before the twist began.
+    twist_sum: f64,
+    /// Two fingers have turned past [`TOUCH_TWIST_START`]: from now on their turn turns the view.
+    twisting: bool,
 }
+
+/// How far two fingers must turn together before they turn the view: 12°. Fingers that pinch or
+/// pan always turn a little; the view must not wobble with them.
+const TOUCH_TWIST_START: f64 = 12.0 * std::f64::consts::PI / 180.0;
+
+/// Fingers closer than this (half their distance, in points) turn too unsteadily to read.
+const TOUCH_TWIST_MIN_RADIUS: f64 = 10.0;
 
 #[derive(Default)]
 struct TouchMotion {
@@ -2103,6 +2122,22 @@ struct TouchMotion {
     delta: egui::Vec2,
     zoom: f32,
     centre: Option<Pos2>,
+    /// This frame's two-finger twist, counter-clockwise on the screen in radians.
+    twist: f64,
+    /// A two-finger twist is under way: it keeps its pivot until the fingers lift.
+    twisting: bool,
+}
+
+/// How far the line from the first finger to the second turned between two frames,
+/// counter-clockwise on the screen in radians; `None` when either line has no direction.
+fn pair_turn(before: [Pos2; 2], now: [Pos2; 2]) -> Option<f64> {
+    let direction = |[a, b]: [Pos2; 2]| {
+        let d = point_displacement(screen_point(a), screen_point(b)).ok()?;
+        solidcraft_kernel::points::unit_direction([d[0], d[1], 0.0])
+    };
+    // The screen's y runs down, so a turn about +z is clockwise as the user sees it.
+    let clockwise = solidcraft_kernel::affine::signed_unit_angle([0.0, 0.0, 1.0], direction(before)?, direction(now)?).ok()?;
+    clockwise.is_finite().then_some(-clockwise)
 }
 
 fn screen_point(point: Pos2) -> [f64; 2] {
@@ -2273,10 +2308,16 @@ impl TouchNavigation {
                     }
                 }
             }
-            let mut out = TouchMotion { active: true, mode: self.mode, zoom: 1.0, centre: Some(current), ..Default::default() };
             // Fingers that start on a panel cannot take the view. An owned gesture pauses over a
             // panel or outside the view; returning never applies the distance travelled outside it.
             let stable = before.len() == self.contacts.len() && before.iter().zip(&self.contacts).all(|((d, t, _), (nd, nt, _))| (d, t) == (nd, nt));
+            // A twist is two fingers' own: a finger more or less starts it over.
+            if self.contacts.len() != 2 || !stable {
+                self.twist_sum = 0.0;
+                self.twisting = false;
+            }
+            let mut out =
+                TouchMotion { active: true, mode: self.mode, zoom: 1.0, centre: Some(current), twisting: self.twisting, ..Default::default() };
             if !ui.is_enabled() || !stable || !self.contacts.iter().all(|(_, _, p)| visible(*p)) || !before.iter().all(|(_, _, p)| visible(*p)) {
                 return out;
             }
@@ -2323,6 +2364,21 @@ impl TouchNavigation {
                         return TouchMotion::default();
                     }
                     out.zoom = zoom;
+                }
+                if let ([(_, _, a0), (_, _, a1)], [(_, _, b0), (_, _, b1)]) = (before.as_slice(), self.contacts.as_slice())
+                    && old > TOUCH_TWIST_MIN_RADIUS
+                    && new > TOUCH_TWIST_MIN_RADIUS
+                    && let Some(turn) = pair_turn([*a0, *a1], [*b0, *b1])
+                {
+                    if self.twisting {
+                        out.twist = turn;
+                    } else {
+                        self.twist_sum += turn;
+                        // Past the start, the view turns from where the fingers are now: the
+                        // turn that only started the twist never makes the view jump.
+                        self.twisting = self.twist_sum.abs() >= TOUCH_TWIST_START;
+                        out.twisting = self.twisting;
+                    }
                 }
             }
             out
@@ -5780,6 +5836,90 @@ mod tests {
         events.push(finger(1, Move, 350.0, 300.0));
         touchscreen_frame(&mut app, &ctx, events, &mut time, true);
         assert_eq!(app.cam, before);
+    }
+
+    /// Two fingers 200 points apart about (400, 300), the line between them turned `degrees`
+    /// counter-clockwise on the screen from level.
+    fn twisted_pair(phase: egui::TouchPhase, degrees: f64) -> Vec<egui::Event> {
+        let (sin, cos) = degrees.to_radians().sin_cos();
+        let (dx, dy) = ((100.0 * cos) as f32, (100.0 * sin) as f32);
+        // The screen's y runs down: counter-clockwise lifts the right-hand finger.
+        vec![finger(1, phase, 400.0 - dx, 300.0 + dy), finger(2, phase, 400.0 + dx, 300.0 - dy)]
+    }
+
+    /// Two fingers turn the view only once they have turned 12° together, and then by each
+    /// frame's turn (counter-clockwise positive), not by the turn that started it.
+    #[test]
+    fn touchscreen_two_finger_twist_starts_past_twelve_degrees() {
+        use egui::TouchPhase::{Move, Start};
+        let ctx = crate::fonts::test_context();
+        let rect = egui::Rect::from_min_max(egui::pos2(100.0, 100.0), egui::pos2(700.0, 500.0));
+        let mut time = 0.0;
+        let mut touch = super::TouchNavigation::default();
+        touch_motion_frame(&mut touch, &ctx, twisted_pair(Start, 0.0), &mut time, rect);
+        for degrees in [5.0, 10.0] {
+            let motion = touch_motion_frame(&mut touch, &ctx, twisted_pair(Move, degrees), &mut time, rect);
+            assert_eq!(motion.twist, 0.0, "{degrees}° has not started the twist");
+            assert!(!motion.twisting);
+        }
+        let started = touch_motion_frame(&mut touch, &ctx, twisted_pair(Move, 15.0), &mut time, rect);
+        assert!(started.twisting);
+        assert_eq!(started.twist, 0.0, "the turn that starts the twist moves nothing");
+        let motion = touch_motion_frame(&mut touch, &ctx, twisted_pair(Move, 20.0), &mut time, rect);
+        assert!((motion.twist - 5f64.to_radians()).abs() < 1e-5, "{}", motion.twist);
+        let back = touch_motion_frame(&mut touch, &ctx, twisted_pair(Move, 17.0), &mut time, rect);
+        assert!((back.twist + 3f64.to_radians()).abs() < 1e-5, "clockwise is negative: {}", back.twist);
+        assert_eq!(back.centre, Some(egui::pos2(400.0, 300.0)));
+    }
+
+    /// Pinching and panning that wobble the fingers a few degrees either way never twist, and a
+    /// third finger starts the count over.
+    #[test]
+    fn touchscreen_pinch_wobble_and_a_third_finger_never_twist() {
+        use egui::TouchPhase::{End, Move, Start};
+        let ctx = crate::fonts::test_context();
+        let rect = egui::Rect::from_min_max(egui::pos2(100.0, 100.0), egui::pos2(700.0, 500.0));
+        let mut time = 0.0;
+        let mut touch = super::TouchNavigation::default();
+        touch_motion_frame(&mut touch, &ctx, twisted_pair(Start, 0.0), &mut time, rect);
+        for degrees in [6.0, -4.0, 8.0, -6.0, 10.0, 2.0] {
+            let motion = touch_motion_frame(&mut touch, &ctx, twisted_pair(Move, degrees), &mut time, rect);
+            assert!(!motion.twisting && motion.twist == 0.0, "{degrees}°");
+        }
+        let mut events = twisted_pair(Move, 10.0);
+        events.push(finger(3, Start, 400.0, 200.0));
+        touch_motion_frame(&mut touch, &ctx, events, &mut time, rect);
+        touch_motion_frame(&mut touch, &ctx, vec![finger(3, End, 400.0, 200.0)], &mut time, rect);
+        let motion = touch_motion_frame(&mut touch, &ctx, twisted_pair(Move, 14.0), &mut time, rect);
+        assert!(!motion.twisting, "the 10° before the third finger no longer counts");
+    }
+
+    /// A twist turns the view about the up axis, as the trackpad's does, and keeps the pitch; a
+    /// flat page never turns.
+    #[test]
+    fn touchscreen_two_finger_twist_turns_the_view_about_the_up_axis() {
+        use egui::TouchPhase::{Move, Start};
+        for orbit in [true, false] {
+            let mut app = crate::SolveApp::new(Default::default(), Default::default());
+            app.preferences.touchscreen_navigation = true;
+            let ctx = crate::fonts::test_context();
+            let mut time = 0.0;
+            touchscreen_frame(&mut app, &ctx, pointer(300.0, 300.0, None), &mut time, orbit);
+            let before = app.cam;
+            let mut events = pointer(300.0, 300.0, Some(true));
+            events.extend(twisted_pair(Start, 0.0));
+            touchscreen_frame(&mut app, &ctx, events, &mut time, orbit);
+            for degrees in [6.0, 10.0, 16.0, 22.0, 28.0] {
+                touchscreen_frame(&mut app, &ctx, twisted_pair(Move, degrees), &mut time, orbit);
+            }
+            if orbit {
+                let turned = (app.cam.yaw - before.yaw).rem_euclid(std::f64::consts::TAU);
+                assert!((turned - 12f64.to_radians()).abs() < 1e-4, "the turn after the start: {}", turned.to_degrees());
+                assert!((app.cam.pitch - before.pitch).abs() < 1e-9);
+            } else {
+                assert_eq!((app.cam.yaw, app.cam.pitch, app.cam.roll), (before.yaw, before.pitch, before.roll));
+            }
+        }
     }
 
     #[test]
