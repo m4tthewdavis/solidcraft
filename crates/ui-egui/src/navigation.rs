@@ -463,6 +463,57 @@ fn with_fov(cam: &mut Camera, fov: f64, f: impl FnOnce(&mut Camera)) {
     cam.fov = stored;
 }
 
+/// Touch inertia: the view glides on after the fingers lift while moving it, slowing to a stop
+/// over about a second. Any touch, click, wheel or pinch stops it. Preferences › Navigation ›
+/// Touch inertia (on by default) turns it off.
+fn touch_glide(app: &mut SolveApp, ui: &egui::Ui, rect: Rect, caps: NavCaps, touch: &TouchMotion) {
+    let (now, stopped) = ui.input(|i| {
+        let stops = |e: &egui::Event| {
+            matches!(
+                e,
+                egui::Event::Touch { phase: egui::TouchPhase::Start, .. }
+                    | egui::Event::PointerButton { pressed: true, .. }
+                    | egui::Event::MouseWheel { .. }
+                    | egui::Event::Zoom(_)
+                    | egui::Event::Rotate(_)
+            )
+        };
+        (i.time, i.events.iter().any(stops))
+    });
+    if stopped || (touch.active && touch.mode.is_some()) {
+        app.viewport.touch_glide = None;
+    }
+    if let Some(glide) = touch.glide {
+        // The lift's own frame moved the view already; the glide steps from the next.
+        app.viewport.touch_glide = app.preferences.touch_inertia.then_some(glide);
+        return;
+    }
+    let Some(mut glide) = app.viewport.touch_glide else { return };
+    let dt = (now - glide.last).clamp(0.0, 0.1);
+    glide.last = now;
+    if dt > 0.0 {
+        app.cancel_view_animation();
+        let step = glide.velocity * dt as f32;
+        match glide.mode {
+            NavMode::Orbit if caps.orbit => orbit(app, rect, f64::from(step.x), f64::from(step.y), glide.centre),
+            NavMode::Pan => app.cam.pan(f64::from(step.x), f64::from(step.y), rect.height().max(1.0) as f64),
+            _ => {}
+        }
+        if caps.orbit && glide.twist != 0.0 {
+            // Keeps the twist's pivot from step to step.
+            app.viewport.twist_last = Some(now);
+            twist_turn(app, rect, glide.twist * dt, glide.centre);
+        }
+        let slow = (-dt / GLIDE_TIME).exp();
+        glide.velocity *= slow as f32;
+        glide.twist *= slow;
+    }
+    app.viewport.touch_glide = glide.moving().then_some(glide);
+    if app.viewport.touch_glide.is_some() {
+        ui.ctx().request_repaint();
+    }
+}
+
 /// A finger's double-tap at `at`: the view zooms in twice as close toward the model point
 /// there (else the point at the target's depth), animated as Look At is.
 pub(crate) fn double_tap_zoom(app: &mut SolveApp, rect: Rect, at: Pos2, surface: bool) {
@@ -1315,6 +1366,7 @@ fn handle_input(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, resp: &egui::
         .filter(|m| allowed(*m));
     let mode = if touch.active { touch.mode } else { mode };
     app.viewport.touch_double_tap = None;
+    touch_glide(app, ui, rect, caps, &touch);
     if touch.active {
         if touch.delta != egui::Vec2::ZERO || touch.zoom != 1.0 && touch.zoom > 0.0 || touch.twist != 0.0 {
             app.cancel_view_animation();
@@ -2141,6 +2193,52 @@ pub(crate) struct TouchNavigation {
     /// This touch followed a tap closely enough to be its second: lifted where it is, the two
     /// are a double-tap; dragged up or down, it zooms.
     second_tap: bool,
+    /// How fast the fingers have been moving the view lately (points a second) and turning it
+    /// (radians a second): where a glide starts when they lift.
+    velocity: egui::Vec2,
+    twist_rate: f64,
+    /// When (input time, seconds) the fingers last moved the view, and when the last frame was.
+    moved_at: Option<f64>,
+    last_frame: Option<f64>,
+    /// Where the fingers last were together (their centroid).
+    centre: Option<Pos2>,
+}
+
+/// The view glides on after the fingers lift only if they moved it within this long (seconds)
+/// of lifting: fingers that stopped before lifting stop the view.
+const GLIDE_RECENT: f64 = 0.08;
+
+/// A glide slows to 1/e of its speed in this long (seconds).
+const GLIDE_TIME: f64 = 0.325;
+
+/// A glide stops below this speed (points a second) and this turn (radians a second).
+const GLIDE_MIN_SPEED: f32 = 20.0;
+const GLIDE_MIN_TWIST: f64 = 0.05;
+
+/// The fastest a glide may start (points a second): a frame of touch noise can't fling the
+/// view away.
+const GLIDE_MAX_SPEED: f32 = 6000.0;
+
+/// The view gliding on after the fingers lifted (touch inertia, Preferences › Navigation):
+/// the motion the fingers last had, slowing to a stop.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct TouchGlide {
+    /// Pan or orbit (a map-style tilt glides as an orbit with no sideways part).
+    mode: NavMode,
+    /// Points a second.
+    velocity: egui::Vec2,
+    /// Radians a second, counter-clockwise on the screen.
+    twist: f64,
+    /// Where the fingers were: the orbit's and the twist's pivot.
+    centre: Option<Pos2>,
+    /// The input time (seconds) of the glide's last step.
+    last: f64,
+}
+
+impl TouchGlide {
+    fn moving(&self) -> bool {
+        self.velocity.length() >= GLIDE_MIN_SPEED || self.twist.abs() >= GLIDE_MIN_TWIST
+    }
 }
 
 /// The longest time (seconds) from a tap's lift to the next touch for the two to be a double-tap.
@@ -2190,6 +2288,8 @@ struct TouchMotion {
     centre: Option<Pos2>,
     /// One finger tapped twice in the same place: where the second tap lifted.
     double_tap: Option<Pos2>,
+    /// The fingers lifted while moving the view: the glide that goes on from here.
+    glide: Option<TouchGlide>,
     /// This frame's two-finger twist, counter-clockwise on the screen in radians.
     twist: f64,
     /// A two-finger twist is under way: it keeps its pivot until the fingers lift.
@@ -2236,6 +2336,17 @@ impl TouchNavigation {
     /// End the gesture, keeping only its last tap (the first of a double-tap to come).
     fn reset(&mut self) {
         *self = Self { last_tap: self.last_tap, ..Self::default() };
+    }
+
+    /// The glide the fingers start if they lift now, moving the view in `mode`.
+    fn glide(&self, mode: Option<NavMode>, centre: Option<Pos2>, now: f64) -> Option<TouchGlide> {
+        let mode = mode.filter(|m| matches!(m, NavMode::Pan | NavMode::Orbit))?;
+        let recent = self.moved_at.is_some_and(|at| now >= at && now - at <= GLIDE_RECENT);
+        let speed = self.velocity.length();
+        let velocity = if speed > GLIDE_MAX_SPEED { self.velocity * (GLIDE_MAX_SPEED / speed) } else { self.velocity };
+        let twist = self.twist_rate.clamp(-4.0 * std::f64::consts::TAU, 4.0 * std::f64::consts::TAU);
+        let glide = TouchGlide { mode, velocity, twist, centre, last: now };
+        (recent && velocity.is_finite() && twist.is_finite() && glide.moving()).then_some(glide)
     }
 
     /// Touchscreen navigation has the fingers now: their presses are its, not a tool's.
@@ -2346,9 +2457,10 @@ impl TouchNavigation {
             }
         }
         if self.contacts.is_empty() {
+            let glide = if was_owned { self.glide(old_mode, self.centre, now) } else { None };
             self.reset();
             // Suppress a drag's release, but a stationary finger still clicks/selects.
-            return TouchMotion { active: was_owned, mode: old_mode, ..Default::default() };
+            return TouchMotion { active: was_owned, mode: old_mode, glide, ..Default::default() };
         }
         let result = (|| {
             let same_device = self.contacts.first().is_some_and(|(device, _, _)| self.contacts.iter().all(|(d, _, _)| d == device));
@@ -2509,7 +2621,25 @@ impl TouchNavigation {
             out
         })();
         let mut result = result;
+        // How fast the fingers move the view, smoothed over the last few frames.
+        let dt = self.last_frame.map_or(0.0, |at| now - at);
+        self.last_frame = Some(now);
+        if result.centre.is_some() {
+            self.centre = result.centre;
+        }
+        if result.active && matches!(result.mode, Some(NavMode::Pan | NavMode::Orbit)) && dt > 0.0 && dt < 0.25 {
+            let rate = result.delta / dt as f32;
+            let twist = result.twist / dt;
+            if rate.is_finite() && twist.is_finite() {
+                self.velocity = self.velocity * 0.5 + rate * 0.5;
+                self.twist_rate = self.twist_rate * 0.5 + twist * 0.5;
+            }
+            if result.delta != egui::Vec2::ZERO || result.twist != 0.0 {
+                self.moved_at = Some(now);
+            }
+        }
         if ended_last {
+            result.glide = if self.owned { self.glide(result.mode, result.centre, now) } else { None };
             // One finger lifted where it landed: a tap, or the second of a double-tap.
             let tap = self.contacts.first().map(|(_, _, p)| *p).filter(|_| self.owned && !self.multiple && self.mode.is_none());
             let second = self.second_tap;
@@ -6201,6 +6331,95 @@ mod tests {
         super::double_tap_zoom(&mut app, rect, rect.center(), false);
         assert!((app.cam.distance - before.distance / 2.0).abs() < 1e-9, "{} → {}", before.distance, app.cam.distance);
         assert!((app.cam.yaw, app.cam.pitch) == (before.yaw, before.pitch));
+    }
+
+    /// A finger that lifts while moving starts a glide at about its speed; one that stopped
+    /// before lifting starts none.
+    #[test]
+    fn touchscreen_lift_while_moving_starts_a_glide() {
+        use egui::TouchPhase::{End, Move, Start};
+        let ctx = crate::fonts::test_context();
+        let rect = egui::Rect::from_min_max(egui::pos2(100.0, 100.0), egui::pos2(700.0, 500.0));
+        for paused in [false, true] {
+            let mut time = 0.0;
+            let mut touch = super::TouchNavigation::default();
+            touch_motion_frame(&mut touch, &ctx, vec![finger(1, Start, 200.0, 300.0)], &mut time, rect);
+            let mut x = 200.0;
+            for _ in 0..6 {
+                x += 10.0;
+                touch_motion_frame(&mut touch, &ctx, vec![finger(1, Move, x, 300.0)], &mut time, rect);
+            }
+            if paused {
+                time += 0.2;
+            }
+            let lift = touch_motion_frame(&mut touch, &ctx, vec![finger(1, End, x, 300.0)], &mut time, rect);
+            match lift.glide {
+                Some(glide) if !paused => {
+                    assert_eq!(glide.mode, super::NavMode::Pan);
+                    // 10 points a frame at 60 frames a second.
+                    assert!((glide.velocity.x - 600.0).abs() < 60.0 && glide.velocity.y.abs() < 1.0, "{:?}", glide.velocity);
+                }
+                None if paused => {}
+                other => panic!("paused {paused}: {other:?}"),
+            }
+        }
+    }
+
+    /// With touch inertia on (the default) a flick keeps panning the view after the finger lifts,
+    /// slower each frame, until it stops; off, the view stops with the finger. A new touch stops a
+    /// glide at once.
+    #[test]
+    fn touchscreen_inertia_glides_to_a_stop() {
+        use egui::TouchPhase::{End, Move, Start};
+        for inertia in [true, false] {
+            let mut app = crate::SolveApp::new(Default::default(), Default::default());
+            app.preferences.touchscreen_navigation = true;
+            assert!(app.preferences.touch_inertia, "on by default");
+            app.preferences.touch_inertia = inertia;
+            let ctx = crate::fonts::test_context();
+            let mut time = 0.0;
+            touchscreen_frame(&mut app, &ctx, pointer(300.0, 300.0, None), &mut time, false);
+            let mut events = pointer(300.0, 300.0, Some(true));
+            events.push(finger(1, Start, 300.0, 300.0));
+            touchscreen_frame(&mut app, &ctx, events, &mut time, false);
+            let mut x = 300.0;
+            for _ in 0..6 {
+                x += 10.0;
+                let mut events = pointer(x, 300.0, None);
+                events.push(finger(1, Move, x, 300.0));
+                touchscreen_frame(&mut app, &ctx, events, &mut time, false);
+            }
+            let mut events = pointer(x, 300.0, Some(false));
+            events.extend([finger(1, End, x, 300.0), egui::Event::PointerGone]);
+            touchscreen_frame(&mut app, &ctx, events, &mut time, false);
+            let lifted = app.cam;
+            touchscreen_frame(&mut app, &ctx, vec![], &mut time, false);
+            if !inertia {
+                assert_eq!(app.cam, lifted, "off: the view stops with the finger");
+                assert!(app.viewport.touch_glide.is_none());
+                continue;
+            }
+            let first = app.cam.target - lifted.target;
+            assert!(first.len2() > 0.0, "the view glides on");
+            let mut last = app.cam;
+            let mut steps = 1;
+            while app.viewport.touch_glide.is_some() {
+                touchscreen_frame(&mut app, &ctx, vec![], &mut time, false);
+                let step = (app.cam.target - last.target).len2();
+                assert!(step <= first.len2() + 1e-12, "each step is no faster than the first");
+                assert_eq!((app.cam.yaw, app.cam.pitch, app.cam.distance), (lifted.yaw, lifted.pitch, lifted.distance), "a pan glide only pans");
+                last = app.cam;
+                steps += 1;
+                assert!(steps < 240, "the glide stops within four seconds");
+            }
+            // A new glide, stopped by a touch.
+            let mut events = pointer(300.0, 300.0, Some(true));
+            events.push(finger(2, Start, 300.0, 300.0));
+            app.viewport.touch_glide =
+                Some(super::TouchGlide { mode: super::NavMode::Pan, velocity: egui::vec2(500.0, 0.0), twist: 0.0, centre: None, last: time });
+            touchscreen_frame(&mut app, &ctx, events, &mut time, false);
+            assert!(app.viewport.touch_glide.is_none(), "a touch stops the glide");
+        }
     }
 
     #[test]

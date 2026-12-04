@@ -1,0 +1,38 @@
+{
+  "en": {
+    "prefs.touch_inertia": "Touch inertia",
+    "prefs.touch_inertia_tip": "After a quick swipe the view keeps moving when your fingers lift and slows to a stop. Touch the screen to stop it. Off: the view stops when your fingers lift."
+  },
+  "ar": {
+    "prefs.touch_inertia": "القصور الذاتي للمس",
+    "prefs.touch_inertia_tip": "بعد سحب سريع، يستمر العرض في الحركة عند رفع أصابعك ثم يتباطأ حتى يتوقف. المس الشاشة لإيقافه. عند الإيقاف: يتوقف العرض عند رفع أصابعك."
+  },
+  "de": {
+    "prefs.touch_inertia": "Touch-Trägheit",
+    "prefs.touch_inertia_tip": "Nach einem schnellen Wischen bewegt sich die Ansicht weiter, wenn die Finger den Bildschirm verlassen, und kommt langsam zum Stehen. Berühren Sie den Bildschirm, um sie anzuhalten. Aus: Die Ansicht hält an, sobald die Finger den Bildschirm verlassen."
+  },
+  "he": {
+    "prefs.touch_inertia": "תנופת מגע",
+    "prefs.touch_inertia_tip": "אחרי החלקה מהירה התצוגה ממשיכה לנוע כשמרימים את האצבעות ומאטה עד לעצירה. געו במסך כדי לעצור אותה. כבוי: התצוגה נעצרת כשמרימים את האצבעות."
+  },
+  "ja": {
+    "prefs.touch_inertia": "タッチの慣性",
+    "prefs.touch_inertia_tip": "すばやくスワイプすると、指を離した後もビューが動き続け、徐々に止まります。画面に触れると止まります。オフ: 指を離すとビューが止まります。"
+  },
+  "ko": {
+    "prefs.touch_inertia": "터치 관성",
+    "prefs.touch_inertia_tip": "빠르게 밀면 손가락을 뗀 뒤에도 뷰가 계속 움직이다가 천천히 멈춥니다. 화면을 터치하면 멈춥니다. 끄면 손가락을 뗄 때 뷰가 멈춥니다."
+  },
+  "vi": {
+    "prefs.touch_inertia": "Quán tính cảm ứng",
+    "prefs.touch_inertia_tip": "Sau khi vuốt nhanh, góc nhìn tiếp tục di chuyển khi bạn nhấc ngón tay và chậm dần đến khi dừng. Chạm vào màn hình để dừng. Tắt: góc nhìn dừng khi bạn nhấc ngón tay."
+  },
+  "zh": {
+    "prefs.touch_inertia": "触控惯性",
+    "prefs.touch_inertia_tip": "快速滑动后抬起手指，视图会继续移动并逐渐减速停止。触摸屏幕可使其停止。关闭：抬起手指时视图立即停止。"
+  },
+  "zh-TW": {
+    "prefs.touch_inertia": "觸控慣性",
+    "prefs.touch_inertia_tip": "快速滑動後抬起手指，視圖會繼續移動並逐漸減速停止。觸碰螢幕可使其停止。關閉：抬起手指時視圖立即停止。"
+  }
+}

@@ -488,6 +488,8 @@ pub struct ViewportState {
     /// Where a finger double-tapped this frame (touchscreen navigation): the view zooms in there
     /// unless what is under it has a double-click of its own.
     pub(crate) touch_double_tap: Option<egui::Pos2>,
+    /// The view gliding on after fingers lifted (touch inertia).
+    pub(crate) touch_glide: Option<crate::navigation::TouchGlide>,
     /// The orbit drag under way, summed from where it began (see [`crate::navigation::orbit`]).
     pub orbit_from: Option<crate::navigation::OrbitFrom>,
     /// An orbit drag moved the cursor to the view's other side: the jump, until the pointer
