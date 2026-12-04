@@ -12703,6 +12703,30 @@ mod tests {
         assert!(!h.app.preferences.prefer_option_drag_rotation);
     }
 
+    /// Map-style touch navigation (off) and touch inertia (on) show under Touchscreen navigation
+    /// once it is on, save, and go back to their defaults with the page's.
+    #[test]
+    fn touch_map_style_and_inertia_show_with_touchscreen_navigation() {
+        let old: Prefs = serde_json::from_value(json!({"nav":"solidworks","touchscreen_navigation":true})).unwrap();
+        assert!(!old.touch_map_style && old.touch_inertia, "saved preferences from before the options");
+        let mut h = crate::scenario::Harness::new();
+        h.call("ui.prefs", json!({"open":"Navigation"}));
+        assert!(crate::scenario::handle_at("prefs:touch_map_style").is_none(), "hidden while fingers use the mouse mapping");
+        scroll_to_and_click(&mut h, "prefs:touchscreen_navigation");
+        assert!(h.app.preferences.touchscreen_navigation);
+        scroll_to_and_click(&mut h, "prefs:touch_map_style");
+        assert!(h.app.preferences.touch_map_style);
+        assert!(h.app.preferences.touch_inertia);
+        scroll_to_and_click(&mut h, "prefs:touch_inertia");
+        assert!(!h.app.preferences.touch_inertia);
+        h.call("ui.prefs", json!({"button":"apply"}));
+        let mut restored = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        restored.load_prefs(&h.app.prefs());
+        assert!(restored.preferences.touch_map_style && !restored.preferences.touch_inertia);
+        h.call("ui.prefs", json!({"button":"defaults"}));
+        assert!(!h.app.preferences.touch_map_style && h.app.preferences.touch_inertia);
+    }
+
     #[test]
     fn orbit_cursor_wrap_defaults_on_and_can_be_turned_off() {
         let old: Prefs = serde_json::from_value(json!({"nav":"solidworks"})).unwrap();

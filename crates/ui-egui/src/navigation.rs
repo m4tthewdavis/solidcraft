@@ -2627,14 +2627,15 @@ impl TouchNavigation {
         if result.centre.is_some() {
             self.centre = result.centre;
         }
-        if result.active && matches!(result.mode, Some(NavMode::Pan | NavMode::Orbit)) && dt > 0.0 && dt < 0.25 {
+        // Only frames that moved count: a frame without motion (a repaint, or the lift's own
+        // frame) says nothing of the speed, and fingers that stopped are told by `moved_at`.
+        let moved = result.delta != egui::Vec2::ZERO || result.twist != 0.0;
+        if moved && result.active && matches!(result.mode, Some(NavMode::Pan | NavMode::Orbit)) && dt > 0.0 && dt < 0.25 {
             let rate = result.delta / dt as f32;
             let twist = result.twist / dt;
             if rate.is_finite() && twist.is_finite() {
                 self.velocity = self.velocity * 0.5 + rate * 0.5;
                 self.twist_rate = self.twist_rate * 0.5 + twist * 0.5;
-            }
-            if result.delta != egui::Vec2::ZERO || result.twist != 0.0 {
                 self.moved_at = Some(now);
             }
         }
