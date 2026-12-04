@@ -112,6 +112,9 @@ macro_rules! navigation_preferences {
             roll_key: String = "none".into(), PAGE_NAVIGATION;
             /// Spread discrete wheel input across frames (off: apply each event immediately).
             smooth_wheel_zoom: bool = true, PAGE_NAVIGATION => check("Smooth wheel zoom", "Turn off to apply each wheel event immediately, without a smoothing tail");
+            /// Map-style touchscreen navigation: one finger pans, and two fingers moving up or down
+            /// together tilt the view. Off by default: one finger orbits, as before.
+            touch_map_style: bool = false, PAGE_NAVIGATION => check_id_help("prefs.touch_map_style", "prefs.touch_map_style_tip");
             /// Touchscreen drags orbit/pan; off preserves the mouse mapping's selection behavior.
             touchscreen_navigation: bool = false, PAGE_NAVIGATION => check_tr("nav.touchscreen.label");
             /// Two-finger trackpad scroll pans (off: it zooms like the wheel); pinch always zooms.

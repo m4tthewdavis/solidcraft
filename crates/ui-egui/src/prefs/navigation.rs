@@ -125,6 +125,10 @@ fn mouse(app: &mut SolveApp, ui: &mut egui::Ui, t: &Tokens) {
         });
         let touch = setting::touchscreen_navigation(app, ui).backing_on_hover_text(tr!("nav.touchscreen.help"));
         crate::scenario::publish_target("prefs:touchscreen_navigation", touch.rect);
+        ui.add_enabled_ui(app.preferences.touchscreen_navigation, |ui| {
+            let map = setting::touch_map_style(app, ui);
+            crate::scenario::publish_target("prefs:touch_map_style", map.rect);
+        });
         if app.preferences.nav == "maya" {
             let axis = setting::maya_horizontal_zoom(app, ui).backing_on_hover_text(tr!(app, "nav.maya_horizontal_zoom.help"));
             crate::scenario::publish_target("prefs:maya_horizontal_zoom", axis.rect);

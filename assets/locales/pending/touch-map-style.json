@@ -1,0 +1,38 @@
+{
+  "en": {
+    "prefs.touch_map_style": "Map-style touch navigation",
+    "prefs.touch_map_style_tip": "One finger pans, as on a map. Two fingers moving up or down together tilt the view, a pinch zooms and a two-finger twist turns the view. Off: one finger orbits."
+  },
+  "ar": {
+    "prefs.touch_map_style": "تنقل باللمس بنمط الخريطة",
+    "prefs.touch_map_style_tip": "يزيح إصبع واحد العرض كما في الخريطة. يؤدي تحريك إصبعين معًا لأعلى أو لأسفل إلى إمالة العرض، ويؤدي ضم الإصبعين أو تبعيدهما إلى التكبير والتصغير، ويؤدي تدوير إصبعين إلى تدوير العرض. عند الإيقاف: يدوّر إصبع واحد العرض."
+  },
+  "de": {
+    "prefs.touch_map_style": "Touch-Navigation wie bei Karten",
+    "prefs.touch_map_style_tip": "Ein Finger verschiebt die Ansicht wie bei einer Karte. Zwei Finger, die sich gemeinsam nach oben oder unten bewegen, neigen die Ansicht, Zusammenziehen zoomt und Drehen mit zwei Fingern dreht die Ansicht. Aus: Ein Finger dreht die Ansicht."
+  },
+  "he": {
+    "prefs.touch_map_style": "ניווט מגע בסגנון מפה",
+    "prefs.touch_map_style_tip": "אצבע אחת מזיזה את התצוגה כמו במפה. הזזת שתי אצבעות יחד למעלה או למטה מטה את התצוגה, צביטה משנה את התקריב וסיבוב שתי אצבעות מסובב את התצוגה. כבוי: אצבע אחת מסובבת את התצוגה."
+  },
+  "ja": {
+    "prefs.touch_map_style": "地図スタイルのタッチ操作",
+    "prefs.touch_map_style_tip": "1本指で地図のように平行移動します。2本指をそろえて上下に動かすとビューを傾け、ピンチでズーム、2本指で回すとビューを回転します。オフ: 1本指でビューを回転します。"
+  },
+  "ko": {
+    "prefs.touch_map_style": "지도 방식 터치 탐색",
+    "prefs.touch_map_style_tip": "한 손가락으로 지도처럼 뷰를 이동합니다. 두 손가락을 함께 위아래로 움직이면 뷰가 기울어지고, 오므리거나 벌리면 확대/축소하며, 두 손가락을 돌리면 뷰가 회전합니다. 끄면 한 손가락으로 뷰를 회전합니다."
+  },
+  "vi": {
+    "prefs.touch_map_style": "Điều hướng cảm ứng kiểu bản đồ",
+    "prefs.touch_map_style_tip": "Một ngón tay di chuyển góc nhìn như trên bản đồ. Hai ngón tay cùng di chuyển lên hoặc xuống sẽ nghiêng góc nhìn, chụm ngón tay để thu phóng và xoay hai ngón tay để xoay góc nhìn. Tắt: một ngón tay xoay góc nhìn."
+  },
+  "zh": {
+    "prefs.touch_map_style": "地图式触控导航",
+    "prefs.touch_map_style_tip": "单指像地图一样平移视图。双指一起上下移动可倾斜视图，捏合可缩放，双指旋转可转动视图。关闭：单指旋转视图。"
+  },
+  "zh-TW": {
+    "prefs.touch_map_style": "地圖式觸控導覽",
+    "prefs.touch_map_style_tip": "單指像地圖一樣平移視圖。雙指一起上下移動可傾斜視圖，捏合可縮放，雙指旋轉可轉動視圖。關閉：單指旋轉視圖。"
+  }
+}

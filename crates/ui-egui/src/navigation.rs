@@ -946,7 +946,16 @@ fn handle_input(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, resp: &egui::
         });
     }
     let sources = TouchSources { ignore: &ignore, promote: &app.viewport.fingers.promote_now };
-    let touch = app.viewport.touch.frame(ui, resp.rect, &[axes, readout.unwrap_or(Rect::NOTHING)], inside, touch_enabled, caps.orbit, sources);
+    let touch = app.viewport.touch.frame(
+        ui,
+        resp.rect,
+        &[axes, readout.unwrap_or(Rect::NOTHING)],
+        inside,
+        touch_enabled,
+        caps.orbit,
+        app.preferences.touch_map_style,
+        sources,
+    );
 
     // ---- navigation ----
     let trackpad_pan = app.preferences.trackpad_pans();
@@ -2106,6 +2115,33 @@ pub(crate) struct TouchNavigation {
     twist_sum: f64,
     /// Two fingers have turned past [`TOUCH_TWIST_START`]: from now on their turn turns the view.
     twisting: bool,
+    /// Where two fingers were when they became the gesture's two (map style reads their travel
+    /// since to choose between tilting and the rest).
+    pair_start: Option<[Pos2; 2]>,
+    /// Map style: whether two fingers tilt the view (`Some(true)`), or pan, pinch and twist
+    /// (`Some(false)`); `None` until they have moved far enough to tell.
+    tilt: Option<bool>,
+}
+
+/// How far (points, across plus down) either of two fingers travels before map style tells a
+/// tilt from a pan, pinch or twist. Until then the view holds still.
+const TOUCH_TILT_DECIDE: f32 = 12.0;
+
+/// Whether two fingers that moved from `start` to `now` tilt the view: both went up or both went
+/// down, about as far as each other, and mostly up or down rather than across. `None` until
+/// either has travelled [`TOUCH_TILT_DECIDE`].
+fn tilt_choice(start: [Pos2; 2], now: [Pos2; 2]) -> Option<bool> {
+    let (a, b) = (now[0] - start[0], now[1] - start[1]);
+    let travel = (a.x.abs() + a.y.abs()).max(b.x.abs() + b.y.abs());
+    if !travel.is_finite() {
+        return Some(false);
+    }
+    if travel < TOUCH_TILT_DECIDE {
+        return None;
+    }
+    let upright = |d: egui::Vec2| d.y.abs() > 2.0 * d.x.abs();
+    let together = a.y * b.y > 0.0 && (a.y.abs() - b.y.abs()).abs() < 0.5 * a.y.abs().max(b.y.abs());
+    Some(upright(a) && upright(b) && together)
 }
 
 /// How far two fingers must turn together before they turn the view: 12°. Fingers that pinch or
@@ -2170,6 +2206,8 @@ impl TouchNavigation {
         self.owned
     }
 
+    /// One frame of touches. `orbit`: the page may orbit. `map`: map style (Preferences ›
+    /// Navigation): one finger pans, and two fingers moving up or down together tilt the view.
     #[allow(clippy::too_many_arguments)]
     fn frame(
         &mut self,
@@ -2179,6 +2217,7 @@ impl TouchNavigation {
         can_start: bool,
         enabled: bool,
         orbit: bool,
+        map: bool,
         sources: TouchSources<'_>,
     ) -> TouchMotion {
         if !enabled || !ui.input(|i| i.focused) {
@@ -2299,7 +2338,7 @@ impl TouchNavigation {
                     point_distance([f64::from(origin.x), f64::from(origin.y), 0.0], [current_summary.centroid[0], current_summary.centroid[1], 0.0]);
                 match distance {
                     Ok(distance) if distance.value > 6.0 => {
-                        self.mode = Some(if orbit { NavMode::Orbit } else { NavMode::Pan });
+                        self.mode = Some(if orbit && !map { NavMode::Orbit } else { NavMode::Pan });
                     }
                     Ok(_) => {}
                     Err(_) => {
@@ -2315,6 +2354,11 @@ impl TouchNavigation {
             if self.contacts.len() != 2 || !stable {
                 self.twist_sum = 0.0;
                 self.twisting = false;
+                self.tilt = None;
+                self.pair_start = match self.contacts.as_slice() {
+                    [(_, _, a), (_, _, b)] => Some([*a, *b]),
+                    _ => None,
+                };
             }
             let mut out =
                 TouchMotion { active: true, mode: self.mode, zoom: 1.0, centre: Some(current), twisting: self.twisting, ..Default::default() };
@@ -2379,6 +2423,31 @@ impl TouchNavigation {
                         self.twisting = self.twist_sum.abs() >= TOUCH_TWIST_START;
                         out.twisting = self.twisting;
                     }
+                }
+            }
+            // Map style: two fingers first show whether they tilt. A twist that has begun is not
+            // a tilt. Until the choice the view holds still, so a tilt never starts as a pan.
+            if map
+                && orbit
+                && let [(_, _, a), (_, _, b)] = self.contacts.as_slice()
+            {
+                if self.tilt.is_none() {
+                    self.tilt = if self.twisting { Some(false) } else { self.pair_start.and_then(|start| tilt_choice(start, [*a, *b])) };
+                }
+                match self.tilt {
+                    None => {
+                        out.delta = egui::Vec2::ZERO;
+                        out.zoom = 1.0;
+                        out.twist = 0.0;
+                    }
+                    Some(true) => {
+                        out.mode = Some(NavMode::Orbit);
+                        out.delta = vec2(0.0, out.delta.y);
+                        out.zoom = 1.0;
+                        out.twist = 0.0;
+                        out.twisting = false;
+                    }
+                    Some(false) => {}
                 }
             }
             out
@@ -5394,7 +5463,7 @@ mod tests {
         };
         let mut motion = super::TouchMotion::default();
         let mut out = ctx.run_ui(raw, |ui| {
-            motion = touch.frame(ui, rect, &[], true, true, false, sources);
+            motion = touch.frame(ui, rect, &[], true, true, false, false, sources);
         });
         out.textures_delta.clear();
         motion
@@ -5918,6 +5987,91 @@ mod tests {
                 assert!((app.cam.pitch - before.pitch).abs() < 1e-9);
             } else {
                 assert_eq!((app.cam.yaw, app.cam.pitch, app.cam.roll), (before.yaw, before.pitch, before.roll));
+            }
+        }
+    }
+
+    /// Map style: one finger pans the view as on a map, and a tap still selects.
+    #[test]
+    fn touchscreen_map_style_one_finger_pans() {
+        use egui::TouchPhase::{Move, Start};
+        let mut app = crate::SolveApp::new(Default::default(), Default::default());
+        app.preferences.touchscreen_navigation = true;
+        app.preferences.touch_map_style = true;
+        let ctx = crate::fonts::test_context();
+        let mut time = 0.0;
+        touchscreen_frame(&mut app, &ctx, pointer(300.0, 300.0, None), &mut time, true);
+        let before = app.cam;
+        let mut events = pointer(300.0, 300.0, Some(true));
+        events.push(finger(1, Start, 300.0, 300.0));
+        touchscreen_frame(&mut app, &ctx, events, &mut time, true);
+        for step in 1..5 {
+            let x = 300.0 + 15.0 * step as f32;
+            let mut events = pointer(x, 300.0, None);
+            events.push(finger(1, Move, x, 300.0));
+            touchscreen_frame(&mut app, &ctx, events, &mut time, true);
+        }
+        assert_ne!(app.cam.target, before.target, "one finger pans");
+        assert_eq!((app.cam.yaw, app.cam.pitch, app.cam.distance), (before.yaw, before.pitch, before.distance));
+    }
+
+    /// Map style: two fingers moving up together tilt the view toward the horizon (the pitch
+    /// falls) and nothing else; moving down tilts it back toward looking down.
+    #[test]
+    fn touchscreen_map_style_two_fingers_up_or_down_tilt() {
+        use egui::TouchPhase::{Move, Start};
+        let mut app = crate::SolveApp::new(Default::default(), Default::default());
+        app.preferences.touchscreen_navigation = true;
+        app.preferences.touch_map_style = true;
+        let ctx = crate::fonts::test_context();
+        let mut time = 0.0;
+        touchscreen_frame(&mut app, &ctx, pointer(300.0, 300.0, None), &mut time, true);
+        let before = app.cam;
+        let mut events = pointer(300.0, 300.0, Some(true));
+        events.extend([finger(1, Start, 300.0, 300.0), finger(2, Start, 500.0, 300.0)]);
+        touchscreen_frame(&mut app, &ctx, events, &mut time, true);
+        let mut y = 300.0;
+        for _ in 0..6 {
+            y -= 8.0;
+            touchscreen_frame(&mut app, &ctx, vec![finger(1, Move, 300.0, y), finger(2, Move, 501.0, y)], &mut time, true);
+        }
+        assert!(app.cam.pitch < before.pitch, "up tilts toward the horizon: {} → {}", before.pitch, app.cam.pitch);
+        assert!((app.cam.yaw - before.yaw).abs() < 1e-9, "a tilt never turns");
+        assert!((app.cam.distance - before.distance).abs() < 1e-9, "a tilt never zooms");
+        let tilted = app.cam.pitch;
+        for _ in 0..3 {
+            y += 8.0;
+            touchscreen_frame(&mut app, &ctx, vec![finger(1, Move, 300.0, y), finger(2, Move, 501.0, y)], &mut time, true);
+        }
+        assert!(app.cam.pitch > tilted, "down tilts back");
+    }
+
+    /// Map style: a pinch still zooms, without tilting, and fingers that move up by different
+    /// amounts pinch rather than tilt.
+    #[test]
+    fn touchscreen_map_style_pinch_zooms_without_tilting() {
+        use egui::TouchPhase::{Move, Start};
+        for (left, right) in [((-10.0, 0.0), (10.0, 0.0)), ((0.0, -2.0), (0.0, -8.0))] {
+            let mut app = crate::SolveApp::new(Default::default(), Default::default());
+            app.preferences.touchscreen_navigation = true;
+            app.preferences.touch_map_style = true;
+            app.preferences.zoom_to_cursor = false;
+            let ctx = crate::fonts::test_context();
+            let mut time = 0.0;
+            touchscreen_frame(&mut app, &ctx, pointer(300.0, 300.0, None), &mut time, true);
+            let before = app.cam;
+            let mut events = pointer(300.0, 300.0, Some(true));
+            events.extend([finger(1, Start, 300.0, 300.0), finger(2, Start, 500.0, 300.0)]);
+            touchscreen_frame(&mut app, &ctx, events, &mut time, true);
+            let (mut a, mut b) = (egui::pos2(300.0, 300.0), egui::pos2(500.0, 300.0));
+            for _ in 0..4 {
+                a += egui::vec2(left.0, left.1);
+                b += egui::vec2(right.0, right.1);
+                touchscreen_frame(&mut app, &ctx, vec![finger(1, Move, a.x, a.y), finger(2, Move, b.x, b.y)], &mut time, true);
+            }
+            assert_eq!((app.cam.yaw, app.cam.pitch), (before.yaw, before.pitch), "{left:?} {right:?} never tilts");
+            if left.1 == 0.0 {
+                assert!(app.cam.distance < before.distance, "spreading zooms in");
             }
         }
     }
