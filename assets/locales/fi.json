@@ -3102,7 +3102,7 @@
   "nav.touchpad.pan": "Panorointi (pidä Shift painettuna ja liikuta; ei hiiren painiketta)",
   "nav.touchpad.scroll": "Kosketuslevy zoomaa pystyvierityksellä. Kahden sormen panorointiasetuksesi säilyy muita esiasetuksia varten.",
   "nav.touchpad.zoom": "Zoomaus (pystyvieritys tai nipistys)",
-  "nav.touchscreen.help": "Vedä yhdellä sormella kiertääksesi, kahdella sormella panoroidaksesi ja nipistä zoomataksesi. Poista käytöstä käyttääksesi hiiren määrityksiä sormivedoille.",
+  "nav.touchscreen.help": "Vedä yhdellä sormella kiertääksesi, kahdella sormella panoroidaksesi, nipistä zoomataksesi ja kierrä kahta sormea kääntääksesi näkymää. Kaksoisnapauta lähentääksesi tai kaksoisnapauta ja vedä ylös tai alas zoomataksesi. Poista käytöstä käyttääksesi hiiren määrityksiä sormivedoille.",
   "nav.touchscreen.label": "Kosketusnäyttönavigointi",
   "nav.upright_orbit_unrolls.help": "Kun näkymä on kallistettu (Katso kohti kallistetussa luonnoksessa tai näkymäkuution kääntönuolet), kiertäminen oikaisee sen pystyyn vetäessäsi, ja malli kääntyy osoittimen suuntaan. Pois: kallistettu näkymä säilyttää kallistuksensa kiertäessäsi, joten ylösalaisin oleva näkymä pysyy ylösalaisin.",
   "nav.upright_orbit_unrolls.label": "Kiertäminen oikaisee kallistetun näkymän pystyyn",

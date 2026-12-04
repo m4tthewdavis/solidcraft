@@ -2698,7 +2698,7 @@
   "nav.touchpad.pan": "Kaydır (Shift tuşunu basılı tutup hareket ettirin; fare tuşu olmadan)",
   "nav.touchpad.scroll": "Dokunmatik yüzey yakınlaştırmak için dikey kaydırmayı kullanır. İki parmakla kaydırma diğer ön ayarlar için kayıtlı kalır.",
   "nav.touchpad.zoom": "Yakınlaştır (dikey kaydırın veya parmaklarınızı açıp kapatın)",
-  "nav.touchscreen.help": "Döndürmek için tek parmakla, kaydırmak için iki parmakla sürükleyin; yakınlaştırmak için kıstırıp açın. Parmak sürüklemelerinde fare eşlemesini kullanmak için kapatın.",
+  "nav.touchscreen.help": "Döndürmek için tek parmakla, kaydırmak için iki parmakla sürükleyin; yakınlaştırmak için kıstırıp açın, görünümü çevirmek için iki parmağı döndürün. Yakınlaştırmak için iki kez dokunun veya iki kez dokunup yukarı ya da aşağı sürükleyerek yakınlaştırın. Parmak sürüklemelerinde fare eşlemesini kullanmak için kapatın.",
   "nav.touchscreen.label": "Dokunmatik ekran gezinmesi",
   "nav.upright_orbit_unrolls.help": "Görünüm yan yatmış durumdayken (eğik bir eskize Bak komutu veya görünüm küpünün döndürme oklarıyla), sürükleyerek döndürme yaptığınızda görünüm yeniden dik konuma gelir ve model işaretçinin gittiği yöne döner. Kapalı: Döndürme sırasında yan yatmış görünüm eğikliğini korur; böylece baş aşağı bir görünüm baş aşağı kalır.",
   "nav.upright_orbit_unrolls.label": "Döndürme, yan yatmış görünümü dik konuma getirir",

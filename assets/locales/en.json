@@ -3809,7 +3809,7 @@
   "nav.touchpad.pan": "Pan (hold Shift and move; no mouse button)",
   "nav.touchpad.scroll": "Touchpad uses vertical scroll to zoom. Your two-finger pan setting is kept for other presets.",
   "nav.touchpad.zoom": "Zoom (vertical scroll or pinch)",
-  "nav.touchscreen.help": "Drag one finger to orbit, two fingers to pan, and pinch to zoom. Turn off to use the mouse mapping for finger drags.",
+  "nav.touchscreen.help": "Drag one finger to orbit, two fingers to pan, pinch to zoom and twist two fingers to turn the view. Double-tap to zoom in, or double-tap and drag up or down to zoom. Turn off to use the mouse mapping for finger drags.",
   "nav.touchscreen.label": "Touchscreen navigation",
   "nav.upright_orbit_unrolls.help": "When the view is rolled (Look At on a tilted sketch, or the view cube's turn arrows), orbiting stands it upright again as you drag, and the model turns the way the pointer goes. Off: a rolled view keeps its roll while you orbit, so an upside-down view stays upside down.",
   "nav.upright_orbit_unrolls.label": "Orbiting stands a rolled view upright",
