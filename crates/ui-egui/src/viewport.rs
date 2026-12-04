@@ -485,6 +485,9 @@ pub struct ViewportState {
     pub twist_pivot: Option<Vec3>,
     /// When the twist under way last turned the view (input time, seconds).
     pub twist_last: Option<f64>,
+    /// Where a finger double-tapped this frame (touchscreen navigation): the view zooms in there
+    /// unless what is under it has a double-click of its own.
+    pub(crate) touch_double_tap: Option<egui::Pos2>,
     /// The orbit drag under way, summed from where it began (see [`crate::navigation::orbit`]).
     pub orbit_from: Option<crate::navigation::OrbitFrom>,
     /// An orbit drag moved the cursor to the view's other side: the jump, until the pointer
@@ -10461,6 +10464,8 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
                 .collect();
             let _ = app.run("select.set", json!({ "items": items, "add": add }));
         }
+        // A finger's double-tap this frame (touchscreen navigation), taken once.
+        let touch_double_tap = app.viewport.touch_double_tap.take();
         // Double-click a face: edit a linked component in place, activate another component, or
         // else open the editor of the feature that made the face (as the Browser's row does).
         if resp.double_clicked()
@@ -10471,10 +10476,24 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
             && app.tool.is_none()
             && app.dialog.is_none()
             && crate::sketch_view::active_sketch(app).is_none()
+            && touch_double_tap.is_none()
             && let Some(Hit::Face { body, index, point }) = app.viewport.hover.clone()
             && !crate::edit_in_place::double_click_face(app, &body)
         {
             app.edit_feature_of_face(&body, index, point);
+        }
+        // A finger's double-tap (touchscreen navigation) zooms in where it tapped, on a face or
+        // empty space. A dimension, a text, a group's member, a sketch curve or an edge keeps its
+        // own double-click.
+        if let Some(at) = touch_double_tap
+            && !pen_select
+            && !dim_edit
+            && !contents
+            && hover_glyph.is_none()
+            && !matches!(app.viewport.hover, Some(Hit::SketchCurve { .. } | Hit::Edge { .. }))
+            && crate::sketch_text::selected_entity(app).is_none()
+        {
+            crate::navigation::double_tap_zoom(app, rect, at, true);
         }
         // Double-click empty space with a component active: go back to its parent, as the
         // ribbon's Activate Parent does. The same preference as a double-click on a face.
@@ -10492,6 +10511,7 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
             && app.session.active_sketch.is_none()
             && app.session.active_component != 0
             && app.preferences.double_click_components
+            && touch_double_tap.is_none()
         {
             let _ = app.run("component.activate.parent", json!({}));
         }

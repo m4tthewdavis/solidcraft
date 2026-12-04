@@ -463,6 +463,16 @@ fn with_fov(cam: &mut Camera, fov: f64, f: impl FnOnce(&mut Camera)) {
     cam.fov = stored;
 }
 
+/// A finger's double-tap at `at`: the view zooms in twice as close toward the model point
+/// there (else the point at the target's depth), animated as Look At is.
+pub(crate) fn double_tap_zoom(app: &mut SolveApp, rect: Rect, at: Pos2, surface: bool) {
+    let anchor = zoom_point(app, rect, Some(at), surface);
+    let from = app.cam;
+    zoom_in_view(app, 0.5, anchor);
+    let to = std::mem::replace(&mut app.cam, from);
+    app.animate_to(to);
+}
+
 /// `Camera::zoom_at` on the app's camera at the drawn angle.
 fn zoom_in_view(app: &mut SolveApp, factor: f64, anchor: Option<Vec3>) {
     let fov = app.view_fov();
@@ -1304,6 +1314,7 @@ fn handle_input(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, resp: &egui::
         })
         .filter(|m| allowed(*m));
     let mode = if touch.active { touch.mode } else { mode };
+    app.viewport.touch_double_tap = None;
     if touch.active {
         if touch.delta != egui::Vec2::ZERO || touch.zoom != 1.0 && touch.zoom > 0.0 || touch.twist != 0.0 {
             app.cancel_view_animation();
@@ -1324,6 +1335,9 @@ fn handle_input(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, resp: &egui::
             app.viewport.spin = false;
             twist_turn(app, rect, touch.twist, touch.centre);
         }
+        // The viewport zooms in on a double-tap unless what is under it has its own (a
+        // dimension to edit, a sketch curve's chain to select): `viewport::show` decides.
+        app.viewport.touch_double_tap = touch.double_tap;
     } else if let Some((mode, delta)) = motion {
         if app.viewport.nav_toggle == Some(mode) {
             ui.ctx().set_cursor_icon(match mode {
@@ -2121,7 +2135,23 @@ pub(crate) struct TouchNavigation {
     /// Map style: whether two fingers tilt the view (`Some(true)`), or pan, pinch and twist
     /// (`Some(false)`); `None` until they have moved far enough to tell.
     tilt: Option<bool>,
+    /// The last tap of one finger: when (input time, seconds) and where it lifted. It outlives
+    /// its gesture, so the next touch can tell whether it is a double-tap.
+    last_tap: Option<(f64, Pos2)>,
+    /// This touch followed a tap closely enough to be its second: lifted where it is, the two
+    /// are a double-tap; dragged up or down, it zooms.
+    second_tap: bool,
 }
+
+/// The longest time (seconds) from a tap's lift to the next touch for the two to be a double-tap.
+const DOUBLE_TAP_SECONDS: f64 = 0.3;
+
+/// How far (points, across plus down) the second touch of a double-tap may land from the first.
+const DOUBLE_TAP_REACH: f32 = 40.0;
+
+/// How fast a double-tap-and-drag zooms: the view zooms in by e (about 2.7 times) for every
+/// 100 points the finger moves down, and out by as much moving up.
+const TAP_DRAG_ZOOM_PER_POINT: f64 = 0.01;
 
 /// How far (points, across plus down) either of two fingers travels before map style tells a
 /// tilt from a pan, pinch or twist. Until then the view holds still.
@@ -2158,6 +2188,8 @@ struct TouchMotion {
     delta: egui::Vec2,
     zoom: f32,
     centre: Option<Pos2>,
+    /// One finger tapped twice in the same place: where the second tap lifted.
+    double_tap: Option<Pos2>,
     /// This frame's two-finger twist, counter-clockwise on the screen in radians.
     twist: f64,
     /// A two-finger twist is under way: it keeps its pivot until the fingers lift.
@@ -2201,6 +2233,11 @@ struct TouchSources<'a> {
 }
 
 impl TouchNavigation {
+    /// End the gesture, keeping only its last tap (the first of a double-tap to come).
+    fn reset(&mut self) {
+        *self = Self { last_tap: self.last_tap, ..Self::default() };
+    }
+
     /// Touchscreen navigation has the fingers now: their presses are its, not a tool's.
     pub(crate) fn owned(&self) -> bool {
         self.owned
@@ -2247,12 +2284,13 @@ impl TouchNavigation {
         });
         let events: Vec<egui::Event> = promoted.chain(own).collect();
         let mut ended_last = false;
+        let now = ui.input(|i| i.time);
         for event in &events {
             let egui::Event::Touch { device_id, id, phase, pos, .. } = event else { continue };
             match phase {
                 egui::TouchPhase::Start => {
                     if ended_last {
-                        *self = Self::default();
+                        self.reset();
                         ended_last = false;
                     }
                     if self.contacts.is_empty() {
@@ -2260,6 +2298,10 @@ impl TouchNavigation {
                         self.origin = Some(*pos);
                         self.mode = None;
                         self.multiple = false;
+                        self.second_tap = self.last_tap.take().is_some_and(|(at, tapped)| {
+                            let apart = tapped - *pos;
+                            now >= at && now - at <= DOUBLE_TAP_SECONDS && apart.x.abs() + apart.y.abs() <= DOUBLE_TAP_REACH
+                        });
                     }
                     if !visible(*pos) {
                         self.owned = false;
@@ -2275,7 +2317,7 @@ impl TouchNavigation {
                         if pos.is_finite() {
                             *old = *pos;
                         } else {
-                            *self = Self::default();
+                            self.reset();
                             return TouchMotion::default();
                         }
                     }
@@ -2291,7 +2333,7 @@ impl TouchNavigation {
                             }
                             ended_last = true;
                         } else {
-                            *self = Self::default();
+                            self.reset();
                             return TouchMotion::default();
                         }
                     } else {
@@ -2304,7 +2346,7 @@ impl TouchNavigation {
             }
         }
         if self.contacts.is_empty() {
-            *self = Self::default();
+            self.reset();
             // Suppress a drag's release, but a stationary finger still clicks/selects.
             return TouchMotion { active: was_owned, mode: old_mode, ..Default::default() };
         }
@@ -2320,12 +2362,12 @@ impl TouchNavigation {
             let current_summary = match centroid_and_mean_radius(&current_points) {
                 Ok(summary) => summary,
                 Err(_) => {
-                    *self = Self::default();
+                    self.reset();
                     return TouchMotion::default();
                 }
             };
             let Some(current) = finite_screen_point(current_summary.centroid) else {
-                *self = Self::default();
+                self.reset();
                 return TouchMotion::default();
             };
             if self.contacts.len() >= 2 {
@@ -2338,11 +2380,17 @@ impl TouchNavigation {
                     point_distance([f64::from(origin.x), f64::from(origin.y), 0.0], [current_summary.centroid[0], current_summary.centroid[1], 0.0]);
                 match distance {
                     Ok(distance) if distance.value > 6.0 => {
-                        self.mode = Some(if orbit && !map { NavMode::Orbit } else { NavMode::Pan });
+                        self.mode = Some(if self.second_tap {
+                            NavMode::Zoom
+                        } else if orbit && !map {
+                            NavMode::Orbit
+                        } else {
+                            NavMode::Pan
+                        });
                     }
                     Ok(_) => {}
                     Err(_) => {
-                        *self = Self::default();
+                        self.reset();
                         return TouchMotion::default();
                     }
                 }
@@ -2374,7 +2422,7 @@ impl TouchNavigation {
                 match centroid_and_mean_radius(&prior_points) {
                     Ok(summary) => Some(summary),
                     Err(_) => {
-                        *self = Self::default();
+                        self.reset();
                         return TouchMotion::default();
                     }
                 }
@@ -2383,20 +2431,28 @@ impl TouchNavigation {
             };
             if out.mode.is_some() {
                 let Some(prior) = prior_summary else {
-                    *self = Self::default();
+                    self.reset();
                     return TouchMotion::default();
                 };
                 match point_displacement(prior.centroid, current_summary.centroid).ok().and_then(finite_screen_vector) {
                     Some(delta) => out.delta = delta,
                     None => {
-                        *self = Self::default();
+                        self.reset();
                         return TouchMotion::default();
                     }
                 }
             }
+            // The second touch of a double-tap, dragged: down zooms in and up zooms out, about
+            // where the taps were.
+            if out.mode == Some(NavMode::Zoom) {
+                let zoom = (f64::from(out.delta.y) * TAP_DRAG_ZOOM_PER_POINT).exp().clamp(0.05, 20.0) as f32;
+                out.zoom = if zoom.is_finite() { zoom } else { 1.0 };
+                out.centre = self.origin;
+                out.delta = egui::Vec2::ZERO;
+            }
             if self.contacts.len() >= 2 {
                 let Some(old) = prior_summary else {
-                    *self = Self::default();
+                    self.reset();
                     return TouchMotion::default();
                 };
                 let old = old.mean_distance;
@@ -2404,7 +2460,7 @@ impl TouchNavigation {
                 if old > 1.0 && new > 1.0 {
                     let zoom = (new / old).clamp(0.05, 20.0) as f32;
                     if !zoom.is_finite() {
-                        *self = Self::default();
+                        self.reset();
                         return TouchMotion::default();
                     }
                     out.zoom = zoom;
@@ -2452,8 +2508,17 @@ impl TouchNavigation {
             }
             out
         })();
+        let mut result = result;
         if ended_last {
-            *self = Self::default();
+            // One finger lifted where it landed: a tap, or the second of a double-tap.
+            let tap = self.contacts.first().map(|(_, _, p)| *p).filter(|_| self.owned && !self.multiple && self.mode.is_none());
+            let second = self.second_tap;
+            self.reset();
+            match tap {
+                Some(p) if second => result.double_tap = Some(p),
+                Some(p) => self.last_tap = Some((now, p)),
+                None => {}
+            }
             if !was_owned {
                 return TouchMotion { active: false, mode: old_mode, ..Default::default() };
             }
@@ -6074,6 +6139,68 @@ mod tests {
                 assert!(app.cam.distance < before.distance, "spreading zooms in");
             }
         }
+    }
+
+    /// Two quick taps in one place are a double-tap, reported where the second lifted; taps
+    /// too far apart in time or place are two taps.
+    #[test]
+    fn touchscreen_double_tap_is_two_quick_taps_in_one_place() {
+        use egui::TouchPhase::{End, Start};
+        let ctx = crate::fonts::test_context();
+        let rect = egui::Rect::from_min_max(egui::pos2(100.0, 100.0), egui::pos2(700.0, 500.0));
+        let tap = |touch: &mut super::TouchNavigation, time: &mut f64, id: u64, x: f32| {
+            touch_motion_frame(touch, &ctx, vec![finger(id, Start, x, 300.0)], time, rect);
+            touch_motion_frame(touch, &ctx, vec![finger(id, End, x, 300.0)], time, rect).double_tap
+        };
+        let mut time = 0.0;
+        let mut touch = super::TouchNavigation::default();
+        assert_eq!(tap(&mut touch, &mut time, 1, 300.0), None, "one tap");
+        assert_eq!(tap(&mut touch, &mut time, 2, 310.0), Some(egui::pos2(310.0, 300.0)), "the second, close by");
+        assert_eq!(tap(&mut touch, &mut time, 3, 310.0), None, "a third starts over");
+
+        let mut touch = super::TouchNavigation::default();
+        tap(&mut touch, &mut time, 4, 300.0);
+        time += 0.5;
+        assert_eq!(tap(&mut touch, &mut time, 5, 300.0), None, "too slow");
+
+        let mut touch = super::TouchNavigation::default();
+        tap(&mut touch, &mut time, 6, 300.0);
+        assert_eq!(tap(&mut touch, &mut time, 7, 380.0), None, "too far");
+    }
+
+    /// Tapping and then dragging the second touch down zooms in about the taps' place, and up
+    /// zooms out; it never pans or orbits.
+    #[test]
+    fn touchscreen_double_tap_and_drag_zooms() {
+        use egui::TouchPhase::{End, Move, Start};
+        let ctx = crate::fonts::test_context();
+        let rect = egui::Rect::from_min_max(egui::pos2(100.0, 100.0), egui::pos2(700.0, 500.0));
+        let mut time = 0.0;
+        let mut touch = super::TouchNavigation::default();
+        touch_motion_frame(&mut touch, &ctx, vec![finger(1, Start, 300.0, 300.0)], &mut time, rect);
+        touch_motion_frame(&mut touch, &ctx, vec![finger(1, End, 300.0, 300.0)], &mut time, rect);
+        touch_motion_frame(&mut touch, &ctx, vec![finger(2, Start, 302.0, 300.0)], &mut time, rect);
+        let down = touch_motion_frame(&mut touch, &ctx, vec![finger(2, Move, 302.0, 330.0)], &mut time, rect);
+        assert_eq!(down.mode, Some(super::NavMode::Zoom));
+        assert!((f64::from(down.zoom) - 0.3f64.exp()).abs() < 1e-5, "{}", down.zoom);
+        assert_eq!(down.delta, egui::Vec2::ZERO);
+        assert_eq!(down.centre, Some(egui::pos2(302.0, 300.0)));
+        let up = touch_motion_frame(&mut touch, &ctx, vec![finger(2, Move, 302.0, 310.0)], &mut time, rect);
+        assert!(up.zoom < 1.0, "{}", up.zoom);
+        let lift = touch_motion_frame(&mut touch, &ctx, vec![finger(2, End, 302.0, 310.0)], &mut time, rect);
+        assert_eq!(lift.double_tap, None, "a drag is not a double-tap");
+    }
+
+    /// A double-tap zooms in twice as close toward the tapped place.
+    #[test]
+    fn touchscreen_double_tap_zooms_in_twice_as_close() {
+        let mut app = crate::SolveApp::new(Default::default(), Default::default());
+        app.preferences.look_at_anim = false;
+        let rect = egui::Rect::from_min_max(egui::pos2(100.0, 100.0), egui::pos2(700.0, 500.0));
+        let before = app.cam;
+        super::double_tap_zoom(&mut app, rect, rect.center(), false);
+        assert!((app.cam.distance - before.distance / 2.0).abs() < 1e-9, "{} → {}", before.distance, app.cam.distance);
+        assert!((app.cam.yaw, app.cam.pitch) == (before.yaw, before.pitch));
     }
 
     #[test]
