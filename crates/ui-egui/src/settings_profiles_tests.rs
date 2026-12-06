@@ -45,10 +45,12 @@ fn a_profile_holds_input_and_interface_settings_but_not_the_machine() {
     // key and the twist's roll (roll_key, trackpad_twist_rolls, #22691) are two more portable
     // Navigation preferences; 113 -> 115 because show_discord_button and show_donate_button ride
     // along so a profile can deploy the common setup (#25189); 115 -> 117 because
-    // ribbon_small_icons and ribbon_help (#6165) are two more portable Layout preferences.
+    // ribbon_small_icons and ribbon_help (#6165) are two more portable Layout preferences; 117 ->
+    // 118 because browser_row_backings (a backing for each Browser row) is one more portable Layout
+    // preference.
     assert_eq!(
         keys.len(),
-        117,
+        118,
         "include the repeated-shortcut preference, the browser scroll wheel preferences and the centred command search among the current portable settings"
     );
     for key in [
@@ -819,6 +821,7 @@ fn profile_keys_cover_the_current_portable_preferences() {
     let expected = [
         "browser_bodies_folders",
         "browser_eye_left",
+        "browser_row_backings",
         "browser_scroll_wheel",
         "center_arc_follows_cursor",
         "color_vision",
@@ -946,7 +949,8 @@ fn profile_keys_cover_the_current_portable_preferences() {
     // Test change: one more portable key, keyboard_profile (the keyboard profile your keys sit on, #15302).
     // Test change: two more portable keys, show_discord_button and show_donate_button (#25189).
     // Test change: two more portable keys, ribbon_small_icons and ribbon_help (#6165).
-    assert_eq!(expected.len(), 117);
+    // Test change: one more portable key, browser_row_backings.
+    assert_eq!(expected.len(), 118);
     assert_eq!(actual, expected);
 }
 
