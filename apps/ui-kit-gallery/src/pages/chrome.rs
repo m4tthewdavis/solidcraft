@@ -252,7 +252,7 @@ let out = ui_kit::history_bar::strip(ui, &bar, bar_rect, rect, "timeline", &mut 
             steps: 6,
             floating: false,
             reorder: true,
-            handles: history_bar::Handles { marker: "gallery:history:marker", step: "gallery:history:step:" },
+            handles: history_bar::Handles { marker: "gallery:history:marker", step: "gallery:history:step:", after: "gallery:history:after" },
         };
         let steps = [
             ("Sketch1", "sketch"),
