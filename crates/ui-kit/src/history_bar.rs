@@ -197,6 +197,9 @@ pub fn strip(
     ui.scope_builder(UiBuilder::new().max_rect(rect), |ui| {
         // A plain mouse wheel scrolls the strip sideways too (#3356).
         ui.style_mut().always_scroll_the_only_direction = true;
+        // egui uses bar_width for the hit target even before hover. Keep it below the buttons.
+        let scroll_style = &mut ui.spacing_mut().scroll;
+        scroll_style.bar_width = scroll_style.floating_width;
         // Beside items with their own backings the wheel is the view's.
         let wheel = !ui.input(|i| i.pointer.hover_pos()).is_some_and(|at| crate::pointer_in_see_through_hole(ui.ctx(), at));
         let area = egui::ScrollArea::horizontal()
