@@ -3416,7 +3416,7 @@ fn header_backings(section: &HostSection) -> Vec<LogicalRect> {
                 (left.min(bounds.origin.x), right.max(super::layout::right(*bounds)))
             });
             (left < right && (middle.is_some() || !after))
-                .then(|| LogicalRect { origin: Point { x: left, y: top }, size: Size { width: right - left, height: bottom - top } })
+                .then_some(LogicalRect { origin: Point { x: left, y: top }, size: Size { width: right - left, height: bottom - top } })
         })
         .collect()
 }
