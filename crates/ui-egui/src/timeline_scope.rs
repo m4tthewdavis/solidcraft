@@ -199,12 +199,19 @@ pub(crate) fn header(app: &mut SolveApp, ui: &mut egui::Ui, p: &Painter, x: f32,
         return x;
     }
     let t = Tokens::get();
+    // Standing on the view, the whole path shares one backing, under its steps and arrows.
+    let backing = p.add(egui::Shape::Noop);
+    let start = x;
     let mut x = x;
     for (k, step) in steps(app, shown).into_iter().enumerate() {
         if k > 0 {
             x = crate::ui_kit::history_crumb_arrow(p, pos2(x, r.center().y));
         }
         x = step_button(app, ui, p, x, r, step, shown) + t.space_2;
+    }
+    let path = Rect::from_x_y_ranges(start - t.space_2..=x, r.center().y - t.space_14..=r.center().y + t.space_14);
+    if crate::ui_kit::has_own_backings(p.ctx(), p.layer_id()) {
+        p.set(backing, egui::Shape::rect_filled(path, t.radius_sm, crate::ui_kit::row_backing_fill()));
     }
     x + t.space_8
 }
@@ -223,7 +230,16 @@ fn components_toggle(app: &mut SolveApp, ui: &mut egui::Ui, p: &Painter, x: f32,
     let br = Rect::from_min_size(pos2(x, r.top() + 9.0), vec2(galley.size().x + 12.0, 22.0));
     crate::scenario::publish_handle("timeline:components", br.center());
     let resp = ui.interact(br, ui.scope_id().with("tl_components"), Sense::click());
-    p.rect(br, 3.0, if resp.hovered() { t.hover } else { t.timeline_item }, egui::Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
+    // Standing on the view, the toggle's own backing takes its plain fill's place.
+    let backed = crate::ui_kit::paint_item_backing(p, br, 3.0);
+    let fill = if resp.hovered() {
+        t.hover
+    } else if backed {
+        egui::Color32::TRANSPARENT
+    } else {
+        t.timeline_item
+    };
+    p.rect(br, 3.0, fill, egui::Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
     let rise = egui::galley_cap_ink_rise(p, &galley);
     p.galley(br.left_center() + vec2(6.0, -galley.size().y * 0.5 - rise), galley, t.text);
     let tip = if show_all {

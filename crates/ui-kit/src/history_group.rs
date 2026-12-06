@@ -101,6 +101,8 @@ impl HistoryGroupChip<'_> {
     /// shown one by one or while it holds the selection.
     pub fn paint(&self, painter: &Painter, rect: Rect, pointer: Option<Pos2>) {
         let t = Tokens::get();
+        // Standing on the view, the chip's own backing takes its plain fill's place.
+        let backed = crate::paint_item_backing(painter, rect, t.radius_sm);
         let mut p = painter.clone();
         if self.dim {
             p.multiply_opacity(DIM_OPACITY);
@@ -112,6 +114,8 @@ impl HistoryGroupChip<'_> {
             (self.accent.soft, self.accent.color)
         } else if self.hovered || (pointer.is_some() && !on_arrow) {
             (t.hover, t.border)
+        } else if backed {
+            (egui::Color32::TRANSPARENT, t.border)
         } else {
             (t.timeline_item, t.border)
         };

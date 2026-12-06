@@ -4278,10 +4278,14 @@ pub(crate) fn joint_chips(app: &mut SolveApp, ui: &mut egui::Ui, p: &egui::Paint
         }
         let (id, name, kind, suppressed) = (j.id, j.name.as_str(), j.kind, j.suppressed);
         let resp = ui.interact(br, ui.scope_id().with(("joint", id)), egui::Sense::click());
+        // Standing on the view, the chip's own backing takes its plain fill's place.
+        let backed = crate::ui_kit::paint_item_backing(p, br, t.radius_sm.saturating_sub(1));
         let bg = if app.tree.picked_joints.contains(&id) {
             t.accent_soft
         } else if resp.hovered() {
             t.hover
+        } else if backed {
+            egui::Color32::TRANSPARENT
         } else {
             t.timeline_item
         };

@@ -1304,7 +1304,7 @@ pub(crate) fn run_holes_item(app: &mut SolveApp, item: &Item) -> bool {
 }
 
 /// Where the bottom History strip publishes its marker and feature chips.
-const BAR_HANDLES: history_bar::Handles<'static> = history_bar::Handles { marker: "history:marker", step: "timeline:" };
+const BAR_HANDLES: history_bar::Handles<'static> = history_bar::Handles { marker: "history:marker", step: "timeline:", after: "history:after" };
 
 /// A feature as the bar draws it: id, name, icon, suppressed, type name, kind.
 type BarFeature = (u64, String, &'static str, bool, &'static str, TimelineKind);

@@ -4,7 +4,7 @@ use egui::{Event, Modifiers, PointerButton, RawInput};
 use std::cell::Cell;
 use std::sync::Arc;
 
-const HANDLES: Handles<'static> = Handles { marker: "test:marker", step: "test:" };
+const HANDLES: Handles<'static> = Handles { marker: "test:marker", step: "test:", after: "test:after" };
 
 thread_local! {
     /// How many times a step's hover text was written.
@@ -874,4 +874,53 @@ fn an_unrelated_shared_menu_keeps_offscreen_history_virtualized() {
     let (_, during) = rig.output(Vec::new(), Modifiers::NONE);
     assert_eq!(chips_painted(&rig, &during), chips_painted(&rig, &before));
     assert_eq!(QUIET_READS.with(Cell::get), 1);
+}
+
+/// Standing on the view (`begin_row_backings`), each step stands on its own see-through backing
+/// in place of its plain fill, and the strip lets the pointer through past its last item, never on
+/// a step or the marker. On a card the steps keep their fill and the strip has no holes.
+#[test]
+fn a_strip_with_its_own_backings_leaves_a_hole_past_its_last_item() {
+    let rig = Rig::new(&["A", "B"], 2);
+    let run = |backed: bool| {
+        let mut steps = Steps { labels: rig.labels.clone(), folded: None, between: None, marks: Vec::new(), ready: Vec::new(), scope: None };
+        let mut holes = Vec::new();
+        solidcraft_ui_registry::clear_handles();
+        let input = RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(800.0, 300.0))), ..Default::default() };
+        let out = crate::test_support::raw_frame(&rig.ctx, input, |ui| {
+            if backed {
+                crate::begin_row_backings(ui.ctx(), ui.layer_id());
+            }
+            strip(ui, &rig.bar, rig.rect, rig.rect, "test_strip", &mut steps);
+            holes = crate::end_row_backings(ui.ctx(), ui.layer_id()).0;
+        });
+        let mut fills = Vec::new();
+        fn walk(shape: &egui::Shape, fills: &mut Vec<(Rect, egui::Color32)>) {
+            match shape {
+                egui::Shape::Vec(inner) => inner.iter().for_each(|s| walk(s, fills)),
+                egui::Shape::Rect(rect) => fills.push((rect.rect, rect.fill)),
+                _ => {}
+            }
+        }
+        out.shapes.iter().for_each(|clipped| walk(&clipped.shape, &mut fills));
+        (fills, holes)
+    };
+    let t = Tokens::get();
+    let (fills, holes) = run(true);
+    let chips: Vec<Rect> = ["test:A", "test:B"].iter().map(|name| Rect::from_center_size(rig.at(name), vec2(28.0, 28.0))).collect();
+    for chip in &chips {
+        assert!(fills.contains(&(*chip, crate::row_backing_fill())), "{chip:?} stands on its own backing: {fills:?}");
+        assert!(holes.iter().all(|hole| !hole.intersects(chip.shrink(0.5))), "no hole on a step: {holes:?}");
+    }
+    assert!(!fills.iter().any(|(_, fill)| *fill == t.timeline_item), "no plain fill over the backing");
+    let marker = solidcraft_ui_registry::rect_of("test:marker").unwrap_or(Rect::NOTHING);
+    assert!(holes.iter().all(|hole| !hole.contains(marker.center())), "the marker stays the strip's: {holes:?}");
+    let after = rig.at("test:after");
+    assert!(after.x > chips[1].right() && holes.iter().any(|hole| hole.contains(after)), "a hole past the last step: {holes:?}");
+    assert!(holes.iter().all(|hole| rig.rect.contains_rect(*hole)), "inside the strip: {holes:?}");
+
+    let (fills, holes) = run(false);
+    assert!(holes.is_empty(), "on a card, no holes");
+    assert!(!fills.iter().any(|(_, fill)| *fill == crate::row_backing_fill()), "on a card, no backings");
+    assert!(fills.iter().any(|(rect, fill)| chips.contains(rect) && *fill == t.timeline_item), "on a card the steps keep their fill");
 }

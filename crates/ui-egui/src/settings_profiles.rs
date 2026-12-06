@@ -66,6 +66,7 @@ const PROFILE_KEYS: &[&str] = &[
     "hidden_toolbar_tabs",
     "hide_constraint_glyphs_zoomed_out",
     "history_in_browser",
+    "history_item_backings",
     "history_play_button",
     "history_sketches",
     "home_fit_size",

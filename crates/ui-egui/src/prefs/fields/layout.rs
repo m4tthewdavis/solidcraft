@@ -94,6 +94,10 @@ macro_rules! layout_preferences {
             /// Compact history: the browser lists each component's features in history order with the
             /// marker, and neither timeline is shown.
             history_in_browser: bool = false, PAGE_LAYOUT;
+            /// The History's strip floats with no card behind it: each item has its own see-through
+            /// backing, as do the title and controls, and a click where it shows nothing reaches the 3D
+            /// view. Floating panels only. Off by default: one card behind the whole History, as before.
+            history_item_backings: bool = false, PAGE_LAYOUT;
             /// With "History steps by component" on, Last (and Forward onto the last slot) stop just after
             /// the active component's last feature, as they did before #15974, leaving later features of
             /// other components rolled back. Off, the default: they go to the end of the design.

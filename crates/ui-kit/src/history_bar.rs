@@ -19,6 +19,8 @@ pub struct Handles<'a> {
     pub marker: &'a str,
     /// Each step's chip, as this followed by the step's label.
     pub step: &'a str,
+    /// Where the bar shows nothing, past its last item.
+    pub after: &'a str,
 }
 
 /// The bar as the app describes it this frame.
@@ -195,7 +197,12 @@ pub fn strip(
     ui.scope_builder(UiBuilder::new().max_rect(rect), |ui| {
         // A plain mouse wheel scrolls the strip sideways too (#3356).
         ui.style_mut().always_scroll_the_only_direction = true;
-        let area = egui::ScrollArea::horizontal().id_salt(scroll).auto_shrink([false, false]);
+        // Beside items with their own backings the wheel is the view's.
+        let wheel = !ui.input(|i| i.pointer.hover_pos()).is_some_and(|at| crate::pointer_in_see_through_hole(ui.ctx(), at));
+        let area = egui::ScrollArea::horizontal()
+            .id_salt(scroll)
+            .auto_shrink([false, false])
+            .scroll_source(egui::scroll_area::ScrollSource { mouse_wheel: wheel, ..egui::scroll_area::ScrollSource::ALL });
         area.show(ui, |ui| out = lay_out(ui, *bar, bar_rect, contents));
     });
     out
@@ -268,6 +275,22 @@ fn lay_out(ui: &mut egui::Ui, bar: Bar, rect: Rect, contents: &mut dyn Contents)
     let content_end = contents.trailing(ui, &p, end, rect).max(end);
     // The scroll range follows the drawn content (the chips don't take layout space themselves).
     ui.allocate_exact_size(vec2((content_end - origin).max(0.0), rect.height()), Sense::hover());
+    let shown = ui.clip_rect();
+    let after = Rect::from_x_y_ranges(content_end..=shown.right(), chip_band(rect)).intersect(shown);
+    if after.width() > t.space_8 {
+        solidcraft_ui_registry::publish_handle(bar.handles.after, after.center());
+    }
+    // Standing on the view (`begin_row_backings`), the strip lets the pointer through where it
+    // shows nothing: past its last item, and above and below its items, clear of the marker and
+    // the scroll bar. The thin gaps between items stay the strip's, for the marker and drops.
+    if crate::has_own_backings(ui.ctx(), ui.layer_id()) {
+        let bar_strip = {
+            let scroll = &ui.spacing().scroll;
+            scroll.bar_width + scroll.bar_inner_margin + scroll.bar_outer_margin
+        };
+        let holes = strip_holes(rect.intersect(shown), chip_band(rect), content_end, bar_strip, grab);
+        crate::add_backing_holes(ui.ctx(), ui.layer_id(), holes);
+    }
     // Drag feedback, and the drop. The marker moves left and right, so it keeps its arrows;
     // dragged steps show the closed hand.
     if let Some(active) = &drag {
@@ -327,6 +350,38 @@ fn lay_out(ui: &mut egui::Ui, bar: Bar, rect: Rect, contents: &mut dyn Contents)
     });
     actions.extend(edit.map(Action::Edit));
     StripOut { actions, hovered }
+}
+
+/// The heights the chips, and the trays around them, take in the bar `rect`.
+fn chip_band(rect: Rect) -> egui::Rangef {
+    let top = rect.top() + 6.0 - crate::HISTORY_TRAY_PAD;
+    egui::Rangef::new(top, (top + 28.0 + 2.0 * crate::HISTORY_TRAY_PAD).min(rect.bottom()))
+}
+
+/// Where a strip standing on the view lets the pointer through, in `shown` (its visible part):
+/// above and below the chips' `band`, and in it past `end`, where its content ends; never on the
+/// scroll bar's strip (`bar` high, along its bottom) or the marker's grab.
+fn strip_holes(shown: Rect, band: egui::Rangef, end: f32, bar: f32, marker: Option<Rect>) -> Vec<Rect> {
+    let bottom = (shown.bottom() - bar.min(shown.height() / 4.0)).max(band.max);
+    let pieces = [
+        Rect::from_min_max(shown.left_top(), pos2(shown.right(), band.min)),
+        Rect::from_min_max(pos2(shown.left(), band.max), pos2(shown.right(), bottom)),
+        Rect::from_min_max(pos2(end.max(shown.left()), band.min), pos2(shown.right(), band.max)),
+    ];
+    pieces
+        .into_iter()
+        .map(|piece| piece.intersect(shown))
+        .filter(|piece| piece.is_positive())
+        .flat_map(|piece| match marker.filter(|grab| grab.intersects(piece)) {
+            // Left and right of the marker.
+            Some(grab) => vec![
+                Rect::from_min_max(piece.min, pos2(grab.left().min(piece.right()), piece.bottom())),
+                Rect::from_min_max(pos2(grab.right().max(piece.left()), piece.top()), piece.max),
+            ],
+            None => vec![piece],
+        })
+        .filter(|piece| piece.is_positive())
+        .collect()
 }
 
 /// The marker's rect at `x` in the bar `rect`.
@@ -548,7 +603,14 @@ impl Strip<'_, '_> {
         // The gap after the tray's last chip, where its last step's marker would be.
         let inside = self.x - 2.0;
         let right = self.x - 4.0 + crate::HISTORY_TRAY_PAD;
-        self.painter.set(tray, crate::history_tray(left, right, self.rect.top() + 6.0, depth, self.bar.accent));
+        let mut shape = crate::history_tray(left, right, self.rect.top() + 6.0, depth, self.bar.accent);
+        // Standing on the view, a tray is a backing around what it holds, its edge in the accent.
+        if crate::has_own_backings(self.painter.ctx(), self.painter.layer_id())
+            && let egui::Shape::Rect(tray) = &mut shape
+        {
+            tray.fill = crate::row_backing_fill();
+        }
+        self.painter.set(tray, shape);
         self.x = right + 4.0;
         if let Some(slot) = end {
             self.tails.push(Tail { slot, inside, right });

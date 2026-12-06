@@ -77,6 +77,10 @@ impl HistoryChip<'_> {
     /// All strip variants use this painter; no connections are drawn between features.
     pub fn paint(&self, painter: &Painter, rect: Rect, style: HistoryStyle) {
         let t = Tokens::get();
+        let radius = if style == HistoryStyle::Icons { t.radius_lg } else { t.radius_sm };
+        // Standing on the view (`begin_row_backings`), the chip's own backing takes its plain
+        // fill's place, at full strength even past the marker.
+        let backed = style != HistoryStyle::Names && crate::paint_item_backing(painter, rect, radius);
         let mut p = painter.clone();
         if self.dim || self.suppressed {
             p.multiply_opacity(0.42);
@@ -87,7 +91,7 @@ impl HistoryChip<'_> {
             self.accent.soft
         } else if self.hovered {
             t.hover
-        } else if style == HistoryStyle::Names {
+        } else if style == HistoryStyle::Names || backed {
             egui::Color32::TRANSPARENT
         } else {
             t.timeline_item
@@ -99,7 +103,6 @@ impl HistoryChip<'_> {
         } else {
             t.border
         };
-        let radius = if style == HistoryStyle::Icons { t.radius_lg } else { t.radius_sm };
         if style != HistoryStyle::Names || self.error {
             let weight = if style == HistoryStyle::Icons && (self.selected || self.error) { 1.5 } else { 1.0 };
             p.rect(

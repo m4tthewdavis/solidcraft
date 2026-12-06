@@ -1,0 +1,24 @@
+[
+  {"note": "A backing for each item (Preferences › Layout › History): with floating panels the History's strip has no card behind it. Each item has its own see-through backing, and a click past the last one reaches the 3D view behind. The model is fitted clear of the History, so the view picks nothing there."},
+  {"call": "engine.execute", "params": {"command": "solid.box", "params": {"length": 40, "width": 20, "height": 5, "body_name": "Plate"}}},
+  {"call": "ui.prefs", "params": {"history_item_backings": true}},
+  {"frames": 3},
+  {"debug": 1, "handles": true},
+  {"expect": {"prefs": {"history_item_backings": true}, "shown_handles": ["timeline:Box1", "history:after"], "selection": 0}},
+
+  {"note": "On its backing the item is the History's: a click selects it."},
+  {"click": {"handle": "timeline:Box1"}},
+  {"expect": {"selection": 1}},
+
+  {"note": "Past the last item the strip shows nothing: the click is the view's, which picks nothing there and clears the selection."},
+  {"click": {"handle": "history:after"}},
+  {"expect": {"selection": 0}},
+
+  {"note": "Off again, the card is back and the whole strip is the History's: the same click leaves the selection."},
+  {"call": "ui.prefs", "params": {"history_item_backings": false}},
+  {"frames": 3},
+  {"click": {"handle": "timeline:Box1"}},
+  {"expect": {"selection": 1}},
+  {"click": {"handle": "history:after"}},
+  {"expect": {"selection": 1}}
+]

@@ -333,6 +333,9 @@ pub struct WorkspacePanelHost {
     float_on_empty_drop: bool,
     /// Panels drawn with no card, each tree row on its own backing (`set_row_backings`).
     row_backings: std::collections::BTreeSet<InstanceId>,
+    /// Panels drawn with no card while they are one row, each item on its own backing
+    /// (`set_strip_backings`).
+    strip_backings: std::collections::BTreeSet<InstanceId>,
     /// The panel a drag popped out, and the screen rectangle its window was
     /// shown at; the desktop adapter opens the window there.
     window_landing: Option<(InstanceId, LogicalRect)>,
@@ -456,6 +459,18 @@ impl WorkspacePanelHost {
             self.row_backings.insert(instance);
         } else {
             self.row_backings.remove(&instance);
+        }
+    }
+
+    /// Draws `instance`, while it is one row (the History's strip), with no card behind it: each
+    /// item it shows has its own see-through backing (`paint_item_backing`), as do its title and
+    /// controls, and a press where it shows nothing goes to what is behind the panel. A taller
+    /// shape keeps its card. Off gives the card back.
+    pub fn set_strip_backings(&mut self, instance: InstanceId, on: bool) {
+        if on {
+            self.strip_backings.insert(instance);
+        } else {
+            self.strip_backings.remove(&instance);
         }
     }
 
@@ -594,6 +609,7 @@ impl WorkspacePanelHost {
             preview_started: None,
             live_drag: false,
             row_backings: std::collections::BTreeSet::new(),
+            strip_backings: std::collections::BTreeSet::new(),
             float_on_empty_drop: false,
             window_landing: None,
             #[cfg(not(target_arch = "wasm32"))]
@@ -1281,6 +1297,7 @@ impl WorkspacePanelHost {
             allow_actions,
             unpainted: &mut unpainted,
             row_backings: &self.row_backings,
+            strip_backings: &self.strip_backings,
         };
         let mut overlays = std::mem::take(&mut self.overlays);
         let reconcile = self.last_mount_frame != Some(frame_number) || self.last_mount_revision != Some(frame.layout.revision);
@@ -2639,6 +2656,7 @@ struct WorkspaceContentHost<'a> {
     allow_actions: bool,
     unpainted: &'a mut Vec<(egui::LayerId, LogicalRect, bool)>,
     row_backings: &'a std::collections::BTreeSet<InstanceId>,
+    strip_backings: &'a std::collections::BTreeSet<InstanceId>,
 }
 
 impl PanelHost for WorkspaceContentHost<'_> {
@@ -2716,9 +2734,10 @@ impl PanelHost for WorkspaceContentHost<'_> {
         let content_context = paint_context.as_ref().unwrap_or(context);
         let start = self.drag_cards.as_ref().map(|_| shape_count(self.ui.ctx(), layer));
         let reach = if section.zone == Zone::Floating && !section.collapsed { self.layout.metrics.floating_grab_reach } else { 0.0 };
-        // No card: the rows stand on the view, each on its own backing. A side card painted for a
-        // window keeps its card, as does a one-row panel.
-        let bare = self.row_backings.contains(&section.instance) && side_card.is_none() && !section.inline && !paint_section.side_strip;
+        // No card: the rows stand on the view, each on its own backing; or, for a one-row panel,
+        // its items. A side card painted for a window keeps its card.
+        let backings = if section.inline { self.strip_backings } else { self.row_backings };
+        let bare = backings.contains(&section.instance) && side_card.is_none() && !paint_section.side_strip;
         ui_kit::panel_host_surface_reaching(
             self.ui,
             panel_id,
@@ -2739,10 +2758,12 @@ impl PanelHost for WorkspaceContentHost<'_> {
                 let response = ui.interact(paint_bounds, surface_id, if bare { egui::Sense::hover() } else { egui::Sense::click() });
                 response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Unknown, ui.is_enabled(), &presentation.title));
                 if bare {
-                    // The header keeps a backing of its own, under its title and controls.
-                    let header = egui_rect(paint_section.header).intersect(paint_bounds);
+                    // The header keeps a backing of its own, under its title and controls; a
+                    // one-row panel's, under those before its content and those after it.
                     let radius = solidcraft_theme::Tokens::get().radius_lg;
-                    ui.painter().rect_filled(header, radius, ui_kit::row_backing_fill());
+                    for header in header_backings(paint_section) {
+                        ui.painter().rect_filled(egui_rect(header).intersect(paint_bounds), radius, ui_kit::row_backing_fill());
+                    }
                 }
                 if section.tabs.len() + section.hidden_tabs.len() > 1 {
                     let mut tablist = ui.new_child(
@@ -3368,6 +3389,35 @@ fn paint_drop_tabs(
         let Some(presentation) = metadata.get(id) else { continue };
         ui_kit::paint_panel_tab(ui, bounds, &presentation.title, *id == section.instance, false, id == dragged, rtl, 1.0);
     }
+}
+
+/// Where a card drawn with no backing (`set_row_backings`, `set_strip_backings`) keeps one under
+/// its header: the whole header; for a one-row panel, one under the title and controls before its
+/// content and one under those after it, as tall as its controls.
+fn header_backings(section: &HostSection) -> Vec<LogicalRect> {
+    if !section.inline {
+        return vec![section.header];
+    }
+    let controls: Vec<LogicalRect> = section
+        .title
+        .into_iter()
+        .chain(section.actions.iter().map(|(_, bounds)| *bounds))
+        .chain([Some(section.menu), section.collapse, section.close].into_iter().flatten())
+        .filter(|bounds| bounds.size.width > 0.0 && bounds.size.height > 0.0)
+        .collect();
+    let middle = section.inline_content.map(|content| content.origin.x + content.size.width / 2.0);
+    // As tall as the controls (the menu button), not the whole row.
+    let (top, bottom) = (section.menu.origin.y, super::layout::bottom(section.menu));
+    [false, true]
+        .into_iter()
+        .filter_map(|after| {
+            let side = controls.iter().filter(|bounds| middle.is_none_or(|middle| (bounds.origin.x + bounds.size.width / 2.0 > middle) == after));
+            let (left, right) = side.fold((f32::INFINITY, f32::NEG_INFINITY), |(left, right), bounds| {
+                (left.min(bounds.origin.x), right.max(super::layout::right(*bounds)))
+            });
+            (left < right && (middle.is_some() || !after)).then(|| LogicalRect { origin: Point { x: left, y: top }, size: Size { width: right - left, height: bottom - top } })
+        })
+        .collect()
 }
 
 fn content_header_bounds(section: &HostSection) -> Option<LogicalRect> {

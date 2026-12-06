@@ -653,6 +653,13 @@ pub(super) fn layout(app: &mut SolveApp, ui: &mut egui::Ui) {
                         key: "feature_menus_act_on_selection",
                         value: |p| &mut p.feature_menus_act_on_selection,
                     },
+                    // No card: a see-through backing for each item; clicks beside them reach the view.
+                    Check {
+                        label: msg!("prefs.history_item_backings"),
+                        help: msg!("prefs.history_item_backings_note"),
+                        key: "history_item_backings",
+                        value: |p| &mut p.history_item_backings,
+                    },
                 ],
             );
             check_columns(

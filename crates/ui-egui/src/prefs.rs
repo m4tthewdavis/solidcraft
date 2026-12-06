@@ -5747,6 +5747,7 @@ mod tests {
             ("browser_body_features", "prefs.browser_body_features"),
             ("browser_row_backings", "prefs.browser_row_backings"),
             ("history_folder_kind_icon", "prefs.history_folder_kind_icon"),
+            ("history_item_backings", "prefs.history_item_backings"),
             ("history_steps_component", "prefs.history_steps_component"),
             ("history_last_stops_at_component", "prefs.history_last_stops_at_component"),
             ("feature_menus_act_on_selection", "prefs.feature_menus_act_on_selection"),
@@ -5829,6 +5830,7 @@ mod tests {
                 "history_steps_component",
                 "history_last_stops_at_component",
                 "feature_menus_act_on_selection",
+                "history_item_backings",
             ],
             &["browser_components_open", "browser_rows_start_closed", "browser_eye_left", "browser_body_features", "browser_row_backings"],
             &[
