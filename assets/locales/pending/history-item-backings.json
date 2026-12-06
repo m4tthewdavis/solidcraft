@@ -1,34 +1,34 @@
 {
   "en": {
-    "prefs.history_item_backings": "A backing for each item",
+    "prefs.history_item_backings": "A backing for each History item",
     "prefs.history_item_backings_note": "The History has no card behind it: each item has its own see-through backing, and a click where the History shows nothing reaches the 3D view. Floating panels only."
   },
   "ar": {
-    "prefs.history_item_backings": "خلفية لكل عنصر",
+    "prefs.history_item_backings": "خلفية لكل عنصر في السجل",
     "prefs.history_item_backings_note": "لا توجد بطاقة خلف السجل: لكل عنصر خلفيته الشفافة، والنقر حيث لا يعرض السجل شيئًا يصل إلى العرض ثلاثي الأبعاد. للوحات العائمة فقط."
   },
   "de": {
-    "prefs.history_item_backings": "Ein Hintergrund je Element",
+    "prefs.history_item_backings": "Ein Hintergrund je Verlaufselement",
     "prefs.history_item_backings_note": "Der Verlauf hat keine Karte dahinter: Jedes Element hat seinen eigenen durchscheinenden Hintergrund, und ein Klick dorthin, wo der Verlauf nichts zeigt, erreicht die 3D-Ansicht. Nur für schwebende Panels."
   },
   "he": {
-    "prefs.history_item_backings": "רקע לכל פריט",
+    "prefs.history_item_backings": "רקע לכל פריט בציר הזמן",
     "prefs.history_item_backings_note": "אין כרטיס מאחורי ציר הזמן: לכל פריט רקע שקוף משלו, ולחיצה במקום שבו ציר הזמן אינו מציג דבר מגיעה לתצוגת התלת־ממד. ללוחות צפים בלבד."
   },
   "ja": {
-    "prefs.history_item_backings": "項目ごとの背景",
+    "prefs.history_item_backings": "履歴の項目ごとの背景",
     "prefs.history_item_backings_note": "履歴の後ろにカードを置かず、各項目に半透明の背景を付けます。履歴に何も表示されていない所をクリックすると 3D ビューに届きます。フローティングパネルのみ。"
   },
   "ko": {
-    "prefs.history_item_backings": "항목마다 배경",
+    "prefs.history_item_backings": "기록 항목마다 배경",
     "prefs.history_item_backings_note": "기록 뒤에 카드가 없고 각 항목에 반투명 배경이 있으며, 기록이 아무것도 표시하지 않는 곳을 클릭하면 3D 뷰로 전달됩니다. 떠 있는 패널에서만 적용됩니다."
   },
   "vi": {
-    "prefs.history_item_backings": "Nền riêng cho từng mục",
+    "prefs.history_item_backings": "Nền riêng cho từng mục Lịch sử",
     "prefs.history_item_backings_note": "Lịch sử không có thẻ phía sau: mỗi mục có nền nửa trong suốt riêng, và nhấp vào chỗ Lịch sử không hiển thị gì sẽ đến khung nhìn 3D. Chỉ với bảng nổi."
   },
   "zh": {
-    "prefs.history_item_backings": "每项单独背景",
+    "prefs.history_item_backings": "历史中每项单独背景",
     "prefs.history_item_backings_note": "历史后面没有卡片：每一项都有自己的半透明背景，点击历史中没有内容的地方会作用到三维视图。仅适用于浮动面板。"
   }
 }
