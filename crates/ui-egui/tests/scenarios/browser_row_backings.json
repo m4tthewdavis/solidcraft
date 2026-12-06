@@ -1,7 +1,7 @@
 [
-  {"note": "A backing for each row (Preferences › Layout): with floating panels the Browser has no card behind it. Each row has its own see-through backing, only as wide as what it shows, and a click beside it reaches the 3D view behind. The model is fitted clear of the Browser, so the view picks nothing there."},
+  {"note": "A backing for each row (Preferences › Layout): with floating panels the Browser has no card behind it. Each row has its own see-through backing, only as wide as what it shows, and a click beside it reaches the 3D view behind. The model is fitted clear of the Browser, so the view picks nothing there. The eye goes beside the fold arrow: at the row's right end it would take the backing there with it."},
   {"call": "engine.execute", "params": {"command": "solid.box", "params": {"length": 40, "width": 20, "height": 5, "body_name": "Plate"}}},
-  {"call": "ui.prefs", "params": {"browser_row_backings": true}},
+  {"call": "ui.prefs", "params": {"browser_row_backings": true, "browser_eye_left": true}},
   {"frames": 3},
   {"expect": {"prefs": {"browser_row_backings": true}, "browser_has": ["Plate"], "browser_selected": false}},
 
