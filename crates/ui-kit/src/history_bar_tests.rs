@@ -4,7 +4,7 @@ use egui::{Event, Modifiers, PointerButton, RawInput};
 use std::cell::Cell;
 use std::sync::Arc;
 
-const HANDLES: Handles<'static> = Handles { marker: "test:marker", step: "test:", after: "test:after" };
+const HANDLES: Handles<'static> = Handles { marker: "test:marker", step: "test:", after: "test-after" };
 
 thread_local! {
     /// How many times a step's hover text was written.
@@ -915,7 +915,7 @@ fn a_strip_with_its_own_backings_leaves_a_hole_past_its_last_item() {
     assert!(!fills.iter().any(|(_, fill)| *fill == t.timeline_item), "no plain fill over the backing");
     let marker = solidcraft_ui_registry::rect_of("test:marker").unwrap_or(Rect::NOTHING);
     assert!(holes.iter().all(|hole| !hole.contains(marker.center())), "the marker stays the strip's: {holes:?}");
-    let after = rig.at("test:after");
+    let after = rig.at("test-after");
     assert!(after.x > chips[1].right() && holes.iter().any(|hole| hole.contains(after)), "a hole past the last step: {holes:?}");
     assert!(holes.iter().all(|hole| rig.rect.contains_rect(*hole)), "inside the strip: {holes:?}");
 
