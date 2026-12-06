@@ -243,7 +243,37 @@ pub fn end_row_backings(ctx: &egui::Context, layer: egui::LayerId) -> (Vec<Rect>
 }
 
 fn row_backings(ui: &egui::Ui) -> bool {
-    ui.data(|d| d.get_temp::<RowBackings>(row_backings_id(ui.layer_id()))).is_some()
+    has_own_backings(ui.ctx(), ui.layer_id())
+}
+
+/// Whether what is drawn on `layer` stands on the view, each piece on its own backing
+/// ([`begin_row_backings`]).
+pub fn has_own_backings(ctx: &egui::Context, layer: egui::LayerId) -> bool {
+    ctx.data(|d| d.get_temp::<RowBackings>(row_backings_id(layer))).is_some()
+}
+
+/// An item that is not a tree row (a History chip, its path): while its layer has backings
+/// ([`begin_row_backings`]), paints the see-through backing `rect` stands on, and returns true; the
+/// item then leaves out its own plain fill, and draws its selection or hover over the backing.
+pub fn paint_item_backing(painter: &egui::Painter, rect: Rect, radius: impl Into<egui::CornerRadius>) -> bool {
+    let backed = has_own_backings(painter.ctx(), painter.layer_id());
+    if backed {
+        painter.rect_filled(rect, radius, row_backing_fill());
+    }
+    backed
+}
+
+/// The host's holes from an item that is not a tree row, while its layer has backings
+/// ([`begin_row_backings`]): places where it lets the pointer through to the view. Left out
+/// otherwise.
+pub fn add_backing_holes(ctx: &egui::Context, layer: egui::LayerId, holes: impl IntoIterator<Item = Rect>) {
+    if !has_own_backings(ctx, layer) {
+        return;
+    }
+    ctx.data_mut(|d| {
+        let gathered = d.get_temp_mut_or_default::<RowBackings>(row_backings_id(layer));
+        gathered.holes.extend(holes.into_iter().filter(|hole| hole.is_positive()));
+    });
 }
 
 /// Where a row's backing reaches: its left and right edge, from the row's left. Kept from frame to
