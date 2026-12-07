@@ -102,8 +102,12 @@ pub fn merge_shared(language: &str, messages: &mut Messages) -> Vec<String> {
 pub struct Catalog {
     pub id: &'static str,
     pub name: &'static str,
-    /// The catalog as JSON. May be empty for one with a table ([`Catalog::numbered`]).
+    /// The catalog as JSON. May be empty for one with a table ([`Catalog::numbered`]), or for one
+    /// that embeds its JSON deflated instead ([`Catalog::packed`]).
     pub source: &'static str,
+    /// The catalog's JSON deflated (zlib), or empty when [`Self::source`] holds it or the catalog
+    /// has none ([`Catalog::packed`]).
+    packed_source: &'static [u8],
     /// The catalog's table of numbered texts ([`numbered`]) deflated (zlib), or empty when the
     /// host has none.
     packed_table: &'static [u8],
@@ -126,6 +130,7 @@ impl Catalog {
             id,
             name,
             source,
+            packed_source: &[],
             packed_table: &[],
             table: OnceLock::new(),
             messages: OnceLock::new(),
@@ -147,6 +152,7 @@ impl Catalog {
             id,
             name,
             source,
+            packed_source: &[],
             packed_table,
             table: OnceLock::new(),
             messages: OnceLock::new(),
@@ -157,14 +163,55 @@ impl Catalog {
         }
     }
 
-    /// The messages in reading order, as the catalog holds them. An invalid catalog is logged and
-    /// reads as empty.
+    /// [`Catalog::numbered`] with the catalog's JSON deflated (zlib) instead of as text: for a
+    /// catalog whose JSON the program needs (English, for the ids and the labels found by their
+    /// English text; a right-to-left one, for [`Locale::reading`]). The JSON is inflated, parsed
+    /// and dropped the first time the messages are read, so the program carries it at a fraction
+    /// of its size and keeps only the parsed messages, as it does for a catalog given as text.
+    pub const fn packed(id: &'static str, name: &'static str, packed_source: &'static [u8], packed_table: &'static [u8]) -> Self {
+        Self {
+            id,
+            name,
+            source: "",
+            packed_source,
+            packed_table,
+            table: OnceLock::new(),
+            messages: OnceLock::new(),
+            shown: OnceLock::new(),
+            label_ids: OnceLock::new(),
+            ids: OnceLock::new(),
+            ids_fingerprint: OnceLock::new(),
+        }
+    }
+
+    /// Whether the catalog embeds its JSON, as text or deflated.
+    fn has_json(&self) -> bool {
+        !self.source.is_empty() || !self.packed_source.is_empty()
+    }
+
+    /// The messages in reading order, as the catalog holds them. An invalid catalog, or deflated
+    /// JSON that does not inflate, is logged and reads as empty.
     pub fn messages(&'static self) -> &'static Messages {
-        self.messages.get_or_init(|| match serde_json::from_str(if self.source.is_empty() { "{}" } else { self.source }) {
-            Ok(messages) => messages,
-            Err(error) => {
-                log::error!("invalid embedded {} message catalog: {error}", self.id);
-                Messages::new()
+        self.messages.get_or_init(|| {
+            let parsed = if !self.source.is_empty() {
+                serde_json::from_str(self.source)
+            } else if !self.packed_source.is_empty() {
+                let mut json = Vec::new();
+                if let Err(error) = std::io::Read::read_to_end(&mut flate2::read::ZlibDecoder::new(self.packed_source), &mut json) {
+                    log::error!("invalid packed {} message catalog: {error}", self.id);
+                    return Messages::new();
+                }
+                // `json` is dropped here: only the parsed messages are kept.
+                serde_json::from_slice(&json)
+            } else {
+                Ok(Messages::new())
+            };
+            match parsed {
+                Ok(messages) => messages,
+                Err(error) => {
+                    log::error!("invalid embedded {} message catalog: {error}", self.id);
+                    Messages::new()
+                }
             }
         })
     }
@@ -443,11 +490,11 @@ impl Locale {
 
     /// The message with the id `id` in reading order, as the catalog holds it, in this language
     /// only: `None` when the language lacks it. What a design stores, where [`Self::text`] is what
-    /// egui draws (right-to-left lines in display order). A catalog that embeds its JSON reads it;
-    /// one that left it out (a release build) reads its table, which holds reading order for every
-    /// language but a right-to-left one, so those must embed their JSON.
+    /// egui draws (right-to-left lines in display order). A catalog that embeds its JSON (as text
+    /// or deflated) reads it; one that left it out (a release build) reads its table, which holds
+    /// reading order for every language but a right-to-left one, so those must embed their JSON.
     pub fn reading(self, id: &str) -> Option<&'static str> {
-        if !self.0.source.is_empty() {
+        if self.0.has_json() {
             return self.0.messages().get(id).map(String::as_str);
         }
         numbered::lookup(self.0.table(), Msg::of(id)?)
@@ -752,6 +799,52 @@ mod tests {
         let whole = deflated(&table);
         for broken in [&b"not a zlib stream"[..], &whole[..whole.len() / 2], &[0xff; 4]] {
             let catalog: &'static Catalog = Box::leak(Box::new(Catalog::numbered("de", "Deutsch", "", broken)));
+            let de = Locale::new(catalog);
+            assert_eq!(de.text("ui.cancel"), "Cancel");
+            assert_eq!(de.tr(Msg::of("ui.cancel").unwrap()), "Cancel");
+        }
+    }
+
+    /// A catalog that embeds its JSON deflated, as the app embeds English and the right-to-left
+    /// catalogs, reads as the same catalog given as text: its messages, their reading order, the
+    /// text shown and the labels found by their English text.
+    #[test]
+    fn a_catalog_with_deflated_json_reads_as_its_json() {
+        installed();
+        let json = r#"{"ui.cancel":"ביטול חלון","dialog.selected_count":"{count} נבחרו"}"#;
+        let table = numbered::encode(ENGLISH.ids(), |id| match id {
+            "ui.cancel" => Some("ןולח לוטיב"),
+            "dialog.selected_count" => Some("ורחבנ {count}"),
+            _ => None,
+        })
+        .unwrap();
+        let text: &'static Catalog = Box::leak(Box::new(Catalog::numbered("he", "עברית", json, deflated(&table))));
+        let packed: &'static Catalog = Box::leak(Box::new(Catalog::packed("he", "עברית", deflated(json.as_bytes()), deflated(&table))));
+        assert!(packed.source.is_empty());
+        assert_eq!(packed.messages(), text.messages());
+        let (text, packed) = (Locale::new(text), Locale::new(packed));
+        for id in ["ui.cancel", "dialog.selected_count", "ui.open", "ui.no_such_message"] {
+            assert_eq!(packed.reading(id), text.reading(id), "{id}");
+            assert_eq!(packed.text(id), text.text(id), "{id}");
+        }
+        assert_eq!(packed.reading("ui.cancel"), Some("ביטול חלון"));
+        assert_eq!(packed.label("Cancel"), text.label("Cancel"));
+
+        let english = r#"{"ui.cancel":"Cancel","Pitch":"Pitch","coupling.pitch":"Pitch"}"#;
+        let english: &'static Catalog = Box::leak(Box::new(Catalog::packed("en", "English", deflated(english.as_bytes()), &[])));
+        assert_eq!(english.messages().get("ui.cancel").map(String::as_str), Some("Cancel"));
+        assert_eq!(english.label_ids().get("Pitch").map(Vec::as_slice), Some(&["Pitch", "coupling.pitch"][..]));
+    }
+
+    /// Deflated JSON that does not inflate, is cut short or is no JSON reads as no messages, and
+    /// so as English: never a panic.
+    #[test]
+    fn broken_deflated_json_reads_as_english() {
+        installed();
+        let whole = deflated(br#"{"ui.cancel":"Abbrechen"}"#);
+        for broken in [&b"not a zlib stream"[..], &whole[..whole.len() / 2], &[0xff; 4], deflated(b"not json"), deflated(&[0xff, 0xfe])] {
+            let catalog: &'static Catalog = Box::leak(Box::new(Catalog::packed("de", "Deutsch", broken, &[])));
+            assert!(catalog.messages().is_empty());
             let de = Locale::new(catalog);
             assert_eq!(de.text("ui.cancel"), "Cancel");
             assert_eq!(de.tr(Msg::of("ui.cancel").unwrap()), "Cancel");

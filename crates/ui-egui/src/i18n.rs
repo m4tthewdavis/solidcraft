@@ -7,29 +7,26 @@ use solidcraft_ui_text::{Catalog, Locale};
 /// A catalog's JSON, for the tests that read it (the catalogs' coverage and wording). The app
 /// reads every catalog but English from its table (`build.rs`, `numbered_tables`), embedded
 /// deflated and inflated when it is first read, so outside tests the JSON is left out of the
-/// program (but for the right-to-left catalogs, see `reading_json!`).
+/// program (but for English and the right-to-left catalogs, see `packed_json!`).
 macro_rules! json {
     ($locale:literal) => {
         if cfg!(test) { include_str!(concat!(env!("OUT_DIR"), "/locales/", $locale, ".json")) } else { "" }
     };
 }
 
-/// A right-to-left catalog's JSON, embedded in every build: its table holds the lines in display
-/// order (as egui draws them), and what a design stores must be in reading order
-/// (`Locale::reading`, the finish field's picks).
-macro_rules! reading_json {
+/// A catalog's JSON, deflated (`build.rs` writes it for these catalogs only), for a catalog the
+/// app needs the JSON of in every build: English, for the ids and the labels found by their
+/// English text, and a right-to-left one, whose table holds the lines in display order (as egui
+/// draws them) while what a design stores must be in reading order (`Locale::reading`, the
+/// finish field's picks). `Catalog::packed` inflates it the first time it is read.
+macro_rules! packed_json {
     ($locale:literal) => {
-        include_str!(concat!(env!("OUT_DIR"), "/locales/", $locale, ".json"))
+        include_bytes!(concat!(env!("OUT_DIR"), "/locales/", $locale, ".json.z"))
     };
 }
 
-static ENGLISH: Catalog = Catalog::numbered(
-    "en",
-    "English",
-    include_str!(concat!(env!("OUT_DIR"), "/locales/en.json")),
-    include_bytes!(concat!(env!("OUT_DIR"), "/locales/en.tbl.z")),
-);
-static ARABIC: Catalog = Catalog::numbered("ar", "العربية", reading_json!("ar"), include_bytes!(concat!(env!("OUT_DIR"), "/locales/ar.tbl.z")));
+static ENGLISH: Catalog = Catalog::packed("en", "English", packed_json!("en"), include_bytes!(concat!(env!("OUT_DIR"), "/locales/en.tbl.z")));
+static ARABIC: Catalog = Catalog::packed("ar", "العربية", packed_json!("ar"), include_bytes!(concat!(env!("OUT_DIR"), "/locales/ar.tbl.z")));
 static BULGARIAN: Catalog = Catalog::numbered("bg", "Български", json!("bg"), include_bytes!(concat!(env!("OUT_DIR"), "/locales/bg.tbl.z")));
 static BOSNIAN: Catalog = Catalog::numbered("bs", "Bosanski", json!("bs"), include_bytes!(concat!(env!("OUT_DIR"), "/locales/bs.tbl.z")));
 static CATALAN: Catalog = Catalog::numbered("ca", "Català", json!("ca"), include_bytes!(concat!(env!("OUT_DIR"), "/locales/ca.tbl.z")));
@@ -44,7 +41,7 @@ static BASQUE: Catalog = Catalog::numbered("eu", "Euskara", json!("eu"), include
 static FINNISH: Catalog = Catalog::numbered("fi", "Suomi", json!("fi"), include_bytes!(concat!(env!("OUT_DIR"), "/locales/fi.tbl.z")));
 static FRENCH: Catalog = Catalog::numbered("fr", "Français", json!("fr"), include_bytes!(concat!(env!("OUT_DIR"), "/locales/fr.tbl.z")));
 static GALICIAN: Catalog = Catalog::numbered("gl", "Galego", json!("gl"), include_bytes!(concat!(env!("OUT_DIR"), "/locales/gl.tbl.z")));
-static HEBREW: Catalog = Catalog::numbered("he", "עברית", reading_json!("he"), include_bytes!(concat!(env!("OUT_DIR"), "/locales/he.tbl.z")));
+static HEBREW: Catalog = Catalog::packed("he", "עברית", packed_json!("he"), include_bytes!(concat!(env!("OUT_DIR"), "/locales/he.tbl.z")));
 static CROATIAN: Catalog = Catalog::numbered("hr", "Hrvatski", json!("hr"), include_bytes!(concat!(env!("OUT_DIR"), "/locales/hr.tbl.z")));
 static HUNGARIAN: Catalog = Catalog::numbered("hu", "Magyar", json!("hu"), include_bytes!(concat!(env!("OUT_DIR"), "/locales/hu.tbl.z")));
 static INDONESIAN: Catalog = Catalog::numbered("id", "Bahasa Indonesia", json!("id"), include_bytes!(concat!(env!("OUT_DIR"), "/locales/id.tbl.z")));
@@ -1328,9 +1325,9 @@ mod tests {
     #[test]
     fn every_complete_catalog_carries_every_english_message() {
         install();
-        let english: Messages = serde_json::from_str(ENGLISH.source).unwrap();
+        let english: Messages = ENGLISH.messages().clone();
         for catalog in LOCALES.iter().filter(|c| COMPLETE.contains(&c.id)) {
-            let messages: Messages = serde_json::from_str(catalog.source).unwrap();
+            let messages: Messages = catalog.messages().clone();
             let missing: Vec<&str> = english.keys().filter(|id| !messages.contains_key(*id)).map(String::as_str).collect();
             assert!(missing.is_empty(), "{} is missing {} English message(s): {}", catalog.id, missing.len(), missing.join(", "));
         }
@@ -1424,11 +1421,11 @@ mod tests {
     #[test]
     fn catalogs_have_valid_ids_and_matching_placeholders() {
         install();
-        let english: Messages = serde_json::from_str(ENGLISH.source).unwrap();
+        let english: Messages = ENGLISH.messages().clone();
         let mut ids = BTreeSet::new();
         for catalog in LOCALES {
             assert!(ids.insert(catalog.id), "duplicate locale");
-            let messages: Messages = serde_json::from_str(catalog.source).unwrap();
+            let messages: Messages = catalog.messages().clone();
             assert!(!messages.is_empty());
             for (id, text) in messages {
                 let original = english.get(&id).expect("unknown message ID");
@@ -1591,16 +1588,35 @@ mod tests {
         assert_eq!(Locale::for_language("en").label("motion.plot_quantity"), "Quantity");
     }
 
+    /// English and the right-to-left catalogs embed their JSON deflated (`packed_json!`): each
+    /// reads as every message of the JSON it was made from. A packed catalog that failed to
+    /// inflate would read as empty, and the tests here that read `messages()` would pass on
+    /// nothing.
+    #[test]
+    fn packed_catalogs_read_as_the_json_they_were_made_from() {
+        let packed: [(&'static Catalog, &str); 3] = [
+            (&ENGLISH, include_str!(concat!(env!("OUT_DIR"), "/locales/en.json"))),
+            (&ARABIC, include_str!(concat!(env!("OUT_DIR"), "/locales/ar.json"))),
+            (&HEBREW, include_str!(concat!(env!("OUT_DIR"), "/locales/he.json"))),
+        ];
+        for (catalog, json) in packed {
+            let json: Messages = serde_json::from_str(json).unwrap();
+            assert!(!json.is_empty(), "{}", catalog.id);
+            assert!(catalog.source.is_empty(), "{} embeds its JSON as text", catalog.id);
+            assert_eq!(catalog.messages(), &json, "{}", catalog.id);
+        }
+    }
+
     /// A catalog's table reads as its JSON does, in every language, whether a message is named
     /// by its id or by its place: the text as it is shown (a right-to-left catalog's in display
     /// order), and English where the language lacks it.
     #[test]
     fn a_table_reads_as_the_json_it_was_made_from_in_every_language() {
         install();
-        let english: Messages = serde_json::from_str(ENGLISH.source).unwrap();
+        let english: Messages = ENGLISH.messages().clone();
         let mut read = 0;
         for catalog in solidcraft_ui_text::locales() {
-            let json: Messages = serde_json::from_str(catalog.source).unwrap();
+            let json: Messages = catalog.messages().clone();
             assert!(!json.is_empty(), "{}", catalog.id);
             let right_to_left = json.values().any(|text| solidcraft_ui_text::bidi::has_rtl(text));
             let locale = Locale::for_language(catalog.id);
@@ -1626,7 +1642,7 @@ mod tests {
     #[test]
     fn every_ui_label_literal_reaches_an_english_catalog_entry() {
         install();
-        let english: Messages = serde_json::from_str(ENGLISH.source).unwrap();
+        let english: Messages = ENGLISH.messages().clone();
         let ids: BTreeSet<&str> = english.keys().map(String::as_str).collect();
         let texts: BTreeSet<&str> = english.values().filter(|text| !text.contains('{')).map(String::as_str).collect();
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
@@ -1697,7 +1713,7 @@ mod tests {
             // rather than requiring its spelling to differ from English.
             assert!(locale.catalog().messages().contains_key("toolbar.render_studio"));
             assert_eq!(locale.label("STUDIO"), locale.text("toolbar.render_studio"));
-            let english: Messages = serde_json::from_str(ENGLISH.source).unwrap();
+            let english: Messages = ENGLISH.messages().clone();
             for id in english.keys().filter(|id| id.starts_with("render.inspector_")) {
                 assert!(locale.catalog().messages().contains_key(id), "{language}: {id}");
             }
@@ -2203,7 +2219,7 @@ mod tests {
         assert_eq!(ar.dynamic("Sketch1"), "1 رسم");
         let saved = tr!(ar, "document.save_changes", name = "Bracket");
         assert!(saved.starts_with("؟Bracket "), "{saved}");
-        let english: Messages = serde_json::from_str(ENGLISH.source).unwrap();
+        let english: Messages = ENGLISH.messages().clone();
         for id in english.keys() {
             let text = ar.text(id);
             assert!(
@@ -2229,7 +2245,7 @@ mod tests {
         assert_eq!(he.given_name("Sketch of bracket"), "Sketch of bracket");
         assert_eq!(he.label("NonExistentKey"), "NonExistentKey");
         // No directional control characters reach egui, which would draw them as boxes.
-        let english: Messages = serde_json::from_str(ENGLISH.source).unwrap();
+        let english: Messages = ENGLISH.messages().clone();
         for id in english.keys() {
             let text = he.text(id);
             assert!(

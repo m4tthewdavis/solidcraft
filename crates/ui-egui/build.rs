@@ -151,6 +151,14 @@ fn merged_locales() -> Result<(), String> {
     numbered_tables(&catalogs, &out)?;
     for (id, catalog) in catalogs {
         let text = serde_json::to_string(&catalog).map_err(|e| e.to_string())?;
+        // `<id>.json.z`: the JSON deflated, for the catalogs the app embeds with their JSON
+        // (`Catalog::packed` in src/i18n.rs): English, and each right-to-left one.
+        let right_to_left = catalog.values().filter_map(|text| text.as_str()).any(solidcraft_ui_text::bidi::has_rtl);
+        if id == "en" || right_to_left {
+            let mut packer = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::best());
+            std::io::Write::write_all(&mut packer, text.as_bytes()).map_err(|e| e.to_string())?;
+            std::fs::write(out.join(format!("{id}.json.z")), packer.finish().map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+        }
         std::fs::write(out.join(format!("{id}.json")), text).map_err(|e| e.to_string())?;
     }
     Ok(())
